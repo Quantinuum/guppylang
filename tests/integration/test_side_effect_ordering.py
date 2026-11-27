@@ -7,9 +7,12 @@ from hugr import ops, Hugr, Node
 from hugr.std import PRELUDE
 import itertools
 from hugr import ops as hops
+import pytest
+from tket_exts import result
 
 from guppylang import guppy
-from guppylang.std.builtins import Function, owned, panic
+from guppylang.std.builtins import Function, divmod, nat, owned, panic
+from guppylang.std.num import int as guppy_int
 from guppylang.std.quantum import qubit, maybe_qubit
 from guppylang.std.quantum.functional import cx, h
 
@@ -24,6 +27,7 @@ from guppylang_internals.std._internal.compiler.tket_exts import (
 from guppylang.std.builtins import output, array
 from guppylang.std.qsystem.random import RNG
 from guppylang.std.quantum import discard, measure
+from guppylang_internals.tys import Effect
 
 
 def find_ext_nodes(hugr: Hugr, qualified_name: str) -> list[Node]:
@@ -405,6 +409,54 @@ def get_called_func_name(hugr, call_node):
     op = hugr[static_outport.node].op
     assert isinstance(op, hops.FuncDefn)
     return op.f_name
+
+
+@pytest.mark.parametrize("number_type", [guppy_int, nat], ids=["int", "nat"])
+@pytest.mark.parametrize("op", ["idiv_u", "imod_u", "idivmod_u"])
+def test_integer_division_panic_effects(number_type, op, validate):
+    @guppy.comptime
+    def division_call(a: number_type, b: number_type) -> number_type:
+        if op == "idiv_u":
+            return a // b
+        elif op == "imod_u":
+            return a % b
+        elif op == "idivmod_u":
+            q, r = divmod(a, b)
+            return q + r
+        else:
+            raise ValueError(f"Unknown operation: {op}")
+
+    @guppy
+    def main(a: number_type, b: number_type) -> number_type:
+        output("before", True)
+        result = division_call(a, b)
+        output("after", False)
+        return result
+
+    package = main.with_minimal_opt().compile_function()
+
+    assert ENGINE.analyzed_graph is not None
+    effects = compute_effects(
+        CallGraph(ENGINE.analyzed_graph.call_graph), ENGINE.call_info.func_effects
+    )
+    assert effects[division_call.id, ()] == frozenset({Effect.PANIC})
+    type_name = "nat" if number_type is nat else "int"
+    validate(package, name=f"{type_name}_{op}")
+
+    [hugr] = package.modules
+    [before, after] = find_ext_nodes(hugr, result.result_bool_def.qualified_name())
+    [call] = [
+        node
+        for node, data in hugr.nodes()
+        if isinstance(data.op, ops.Call)
+        and "division_call" in get_called_func_name(hugr, node)
+    ]
+    check_order(hugr, [before, call, after])
+
+    op_name = op if number_type is nat else "idivmod_u"
+    [divide] = find_ext_nodes(hugr, f"arithmetic.int.{op_name}")
+    [inp, out] = hugr.children(hugr[divide].parent)[:2]
+    check_order(hugr, [inp, divide, out])
 
 
 def test_panicking_calls_have_order_edges(validate):
