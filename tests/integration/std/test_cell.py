@@ -12,9 +12,8 @@ from guppylang.std.quantum import qubit, discard, measure, x
 
 @pytest.fixture
 def validate_cell():
-    # Both serialized forms must use the matching pointer extension. Runtime
-    # tests additionally exercise the ordinary emulator with a compatible QIS
-    # compiler, selected explicitly by the test environment.
+    """Check that both HUGR envelope formats preserve the cell extension."""
+
     def validate(package):
         validate_hugr(package.to_bytes())
         validate_hugr(package.to_bytes(EnvelopeConfig(format=EnvelopeFormat.JSON)))
@@ -35,6 +34,22 @@ def test_copyable(validate_cell, run_int_fn):
     validate_cell(main.compile_function())
 
     run_int_fn(main, 8)
+
+
+def test_read_measurement(validate_cell, run_int_fn):
+    """Reading a Measurement copies the future created by lowering."""
+
+    @guppy
+    def main() -> int:
+        q = qubit()
+        x(q)
+        cell = Cell(measure(q))
+        copied = cell.read()
+        stored = cell.free().unwrap()
+        return int(bool(copied)) + int(bool(stored))
+
+    validate_cell(main.compile_function())
+    run_int_fn(main, 2, num_qubits=1)
 
 
 def test_linear(validate_cell, run_int_fn):
@@ -81,6 +96,8 @@ def test_map(validate_cell, run_int_fn):
 
 
 def test_tuple_and_unit(validate_cell, run_int_fn):
+    from tests.integration.test_side_effect_ordering import find_ext_nodes
+
     @guppy
     def transform(value: tuple[int, bool], arg: None) -> tuple[tuple[int, bool], None]:
         return value, arg
@@ -89,23 +106,26 @@ def test_tuple_and_unit(validate_cell, run_int_fn):
     def main() -> tuple[int, bool]:
         p = Cell((1, True))
         p.map(transform, None)
-        p.read()
+        value, flag = p.read()
         p.swap((2, False))
         p.write((3, True))
         unit = Cell(None)
         unit.read()
         unit.swap(None)
         unit.free().unwrap()
-        return p.free().unwrap()
+        final_value, final_flag = p.free().unwrap()
+        return value + final_value, flag and final_flag
 
-    validate_cell(main.compile_function())
+    package = main.compile_function()
+    validate_cell(package)
+    assert len(find_ext_nodes(package.modules[0], "tket.cell.Read")) == 2
 
     @guppy
     def entry() -> int:
         value, flag = main()
         return value + int(flag)
 
-    run_int_fn(entry, 4)
+    run_int_fn(entry, 5)
 
 
 def test_borrowed_and_higher_order(validate_cell, run_int_fn):
@@ -176,7 +196,7 @@ def test_handle_sequencing(validate_cell, run_int_fn):
     validate_cell(package)
     graph = package.modules[0]
     nodes = [
-        find_ext_nodes(graph, "ptr." + name)[0]
+        find_ext_nodes(graph, "tket.cell." + name)[0]
         for name in ["New", "Write", "Swap", "Read", "Free"]
     ]
     for before, after in pairwise(nodes):
@@ -203,10 +223,10 @@ def test_identity_equality(validate_cell, run_int_fn):
     package = main.compile_function()
     validate_cell(package)
     graph = package.modules[0]
-    first, second = find_ext_nodes(graph, "ptr.Eq")
+    first, second = find_ext_nodes(graph, "tket.cell.Eq")
     # Equality threads each borrowed handle in its original input order.
     assert second.inp(0) in graph.linked_ports(first.out(0))
-    frees = find_ext_nodes(graph, "ptr.Free")
+    frees = find_ext_nodes(graph, "tket.cell.Free")
     assert frees[0].inp(0) in graph.linked_ports(first.out(1))
     assert frees[1].inp(0) in graph.linked_ports(second.out(0))
     assert frees[2].inp(0) in graph.linked_ports(second.out(1))
@@ -322,7 +342,7 @@ def test_map_rejects_same_cell_payload_reentry(run_int_fn):
         alias.free().unwrap_nothing()
         return p.free().unwrap()
 
-    with pytest.raises(EmulatorError, match="Pointer cell is already locked") as error:
+    with pytest.raises(EmulatorError, match="Cell is already locked") as error:
         run_int_fn(main, 0)
     assert isinstance(error.value.underlying_exception, SelenePanicError)
     assert error.value.underlying_exception.code == 1002
