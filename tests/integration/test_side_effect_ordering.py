@@ -429,9 +429,9 @@ def test_integer_division_panic_effects(number_type, op, validate):
     @guppy
     def main(a: number_type, b: number_type) -> number_type:
         output("before", True)
-        result = division_call(a, b)
+        res = division_call(a, b)
         output("after", False)
-        return result
+        return res
 
     package = main.with_minimal_opt().compile_function()
 
