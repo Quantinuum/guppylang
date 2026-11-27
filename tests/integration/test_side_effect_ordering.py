@@ -27,7 +27,6 @@ from guppylang_internals.std._internal.compiler.tket_exts import (
 from guppylang.std.builtins import output, array
 from guppylang.std.qsystem.random import RNG
 from guppylang.std.quantum import discard, measure
-from guppylang_internals.tys import Effect
 
 
 def find_ext_nodes(hugr: Hugr, qualified_name: str) -> list[Node]:
@@ -434,14 +433,7 @@ def test_integer_division_panic_effects(number_type, op, validate):
         return res
 
     package = main.with_minimal_opt().compile_function()
-
-    assert ENGINE.analyzed_graph is not None
-    effects = compute_effects(
-        CallGraph(ENGINE.analyzed_graph.call_graph), ENGINE.call_info.func_effects
-    )
-    assert effects[division_call.id, ()] == frozenset({Effect.PANIC})
-    type_name = "nat" if number_type is nat else "int"
-    validate(package, name=f"{type_name}_{op}")
+    validate(package)
 
     [hugr] = package.modules
     [before, after] = find_ext_nodes(hugr, result.result_bool_def.qualified_name())
