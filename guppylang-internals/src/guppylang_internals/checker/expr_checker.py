@@ -24,7 +24,7 @@ import ast
 import copy
 import sys
 import traceback
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import replace
 from enum import Enum, auto
@@ -75,6 +75,7 @@ from guppylang_internals.checker.errors.generic import (
 )
 from guppylang_internals.checker.errors.linearity import NonDroppableForBreakError
 from guppylang_internals.checker.errors.type_errors import (
+    AbsentNamedArgument,
     AttributeNotFoundError,
     BadProtocolError,
     BinaryOperatorNotDefinedError,
@@ -133,7 +134,7 @@ from guppylang_internals.nodes import (
     TupleAccessAndDrop,
     TypeApply,
 )
-from guppylang_internals.span import Span, to_span
+from guppylang_internals.span import Span, function_header_span, to_span
 from guppylang_internals.tys import Effect
 from guppylang_internals.tys.arg import Argument, ConstArg, TypeArg
 from guppylang_internals.tys.builtin import (
@@ -493,8 +494,6 @@ class ExprChecker(AstVisitor[tuple[ast.expr, Subst]]):
         return node, subst
 
     def visit_Call(self, node: ast.Call, ty: Type) -> tuple[ast.expr, Subst]:
-        if len(node.keywords) > 0:
-            raise GuppyError(UnsupportedError(node.keywords[0], "Keyword arguments"))
         node.func, func_ty = self._synthesize(
             node.func, allow_free_vars=False, use=ExprUse.CALLEE
         )
@@ -508,7 +507,7 @@ class ExprChecker(AstVisitor[tuple[ast.expr, Subst]]):
             defn = self.ctx.globals[node.func.def_id]
             if isinstance(defn, CallableDef):
                 try:
-                    return defn.check_call(node.args, ty, node, self.ctx)
+                    return defn.check_call(node.args, node.keywords, ty, node, self.ctx)
                 except GuppyError as e:
                     _add_instance_call_on_type_hint(e, node.func)
                     raise
@@ -523,7 +522,12 @@ class ExprChecker(AstVisitor[tuple[ast.expr, Subst]]):
         # whose type is either a FunctionType, a generic parameter with a `Callable`
         # bound, or a Tuple of FunctionTypes. Try each in turn...
         if isinstance(func_ty, FunctionType):
-            args, subst, inst = check_call(func_ty, node.args, ty, node, self.ctx, None)
+            resolved_args = resolve_named_args(
+                node.args, node.keywords, func_ty.input_name_positions
+            )
+            args, subst, inst = check_call(
+                func_ty, resolved_args, ty, node, self.ctx, None
+            )
             register_effects(self.ctx, [Effect.ANY])  # worst-case safe approximation
             check_inst(func_ty, inst, node)
             node.func = instantiate_poly(node.func, func_ty, inst)
@@ -539,7 +543,10 @@ class ExprChecker(AstVisitor[tuple[ast.expr, Subst]]):
                 or (isinstance(a, ConstArg) and isinstance(a.const, BoundConstVar))
                 for a in self.ctx.current_caller[1]
             )
-            args, subst, inst = check_call(sig, node.args, ty, node, self.ctx, None)
+            resolved_args = resolve_named_args(
+                node.args, node.keywords, sig.input_name_positions
+            )
+            args, subst, inst = check_call(sig, resolved_args, ty, node, self.ctx, None)
             assert inst == (), "Callables are not generic"
             node.func = instantiate_poly(node.func, sig, inst)
             return with_loc(node, LocalCall(func=node.func, args=args)), subst
@@ -554,9 +561,12 @@ class ExprChecker(AstVisitor[tuple[ast.expr, Subst]]):
                 )
 
             tensor_ty = function_tensor_signature(function_elements)
+            resolved_args = resolve_named_args(
+                node.args, node.keywords, tensor_ty.input_name_positions
+            )
             # (We will probably need to do better if tensors become non-experimental)
             processed_args, subst, inst = check_call(
-                tensor_ty, node.args, ty, node, self.ctx, None
+                tensor_ty, resolved_args, ty, node, self.ctx, None
             )
             register_effects(self.ctx, [Effect.ANY])  # worst-case safe approximation
             assert len(inst) == 0
@@ -567,7 +577,7 @@ class ExprChecker(AstVisitor[tuple[ast.expr, Subst]]):
 
         elif callee := ENGINE.get_instance_func(func_ty, "__call__"):
             args = node.args if callee.is_static else [node.func, *node.args]
-            return callee.check_call(args, ty, node, self.ctx)
+            return callee.check_call(args, node.keywords, ty, node, self.ctx)
         else:
             raise GuppyTypeError(NotCallableError(node.func, func_ty))
 
@@ -1108,7 +1118,7 @@ class ExprSynthesizer(AstVisitor[tuple[ast.expr, Type]]):
             raise GuppyTypeError(
                 UnaryOperatorNotDefinedError(node.operand, op_ty, display_name)
             )
-        return func.synthesize_call([node.operand], node, self.ctx)
+        return func.synthesize_call([node.operand], [], node, self.ctx)
 
     def _synthesize_binary(
         self,
@@ -1130,11 +1140,11 @@ class ExprSynthesizer(AstVisitor[tuple[ast.expr, Type]]):
 
         if func := ENGINE.get_instance_func(left_ty, lop):
             with suppress(GuppyError):
-                return func.synthesize_call([left_expr, right_expr], node, self.ctx)
+                return func.synthesize_call([left_expr, right_expr], [], node, self.ctx)
 
         if func := ENGINE.get_instance_func(right_ty, rop):
             with suppress(GuppyError):
-                return func.synthesize_call([right_expr, left_expr], node, self.ctx)
+                return func.synthesize_call([right_expr, left_expr], [], node, self.ctx)
 
         raise GuppyTypeError(
             # TODO: Is there a way to get the span of the operator?
@@ -1202,7 +1212,7 @@ class ExprSynthesizer(AstVisitor[tuple[ast.expr, Type]]):
                 )
             raise GuppyTypeError(err)
         try:
-            args, res_ty = func.synthesize_call([node, *args], node, self.ctx)
+            args, res_ty = func.synthesize_call([node, *args], [], node, self.ctx)
             if not (exp_sig and unify(exp_sig.output, res_ty, {}) is None):
                 return args, res_ty
         except GuppyError:
@@ -1299,8 +1309,6 @@ class ExprSynthesizer(AstVisitor[tuple[ast.expr, Type]]):
         return with_loc(node, expr), result_ty
 
     def visit_Call(self, node: ast.Call) -> tuple[ast.expr, Type]:
-        if len(node.keywords) > 0:
-            raise GuppyError(UnsupportedError(node.keywords[0], "Keyword arguments"))
         node.func, ty = self.synthesize(node.func, use=ExprUse.CALLEE)
 
         if isinstance(ty, FunctionDefType):
@@ -1312,7 +1320,9 @@ class ExprSynthesizer(AstVisitor[tuple[ast.expr, Type]]):
             defn = self.ctx.globals[node.func.def_id]
             if isinstance(defn, CallableDef):
                 try:
-                    return defn.synthesize_call(node.args, node, self.ctx)
+                    return defn.synthesize_call(
+                        node.args, node.keywords, node, self.ctx
+                    )
                 except GuppyError as e:
                     _add_instance_call_on_type_hint(e, node.func)
                     raise
@@ -1325,15 +1335,23 @@ class ExprSynthesizer(AstVisitor[tuple[ast.expr, Type]]):
 
         # Otherwise, it must be a function as a higher-order value, or a tensor
         if isinstance(ty, FunctionType):
-            args, return_ty, inst = synthesize_call(ty, node.args, node, self.ctx, None)
+            resolved_args = resolve_named_args(
+                node.args, node.keywords, ty.input_name_positions
+            )
+            args, return_ty, inst = synthesize_call(
+                ty, resolved_args, node, self.ctx, None
+            )
             register_effects(self.ctx, [Effect.ANY])  # worst-case safe approximation
             node.func = instantiate_poly(node.func, ty, inst)
             return with_loc(node, LocalCall(func=node.func, args=args)), return_ty
 
         if isinstance(ty, BoundTypeVar) and (sig := resolve_callable_signature(ty)):
             # Not yet monomorphized, so not to be compiled; effects irrelevant.
+            resolved_args = resolve_named_args(
+                node.args, node.keywords, sig.input_name_positions
+            )
             args, return_ty, inst = synthesize_call(
-                sig, node.args, node, self.ctx, None
+                sig, resolved_args, node, self.ctx, None
             )
             assert inst == (), "Callables are not generic"
             node.func = instantiate_poly(node.func, sig, inst)
@@ -1348,8 +1366,11 @@ class ExprSynthesizer(AstVisitor[tuple[ast.expr, Type]]):
                 )
 
             tensor_ty = function_tensor_signature(function_elems)
+            resolved_args = resolve_named_args(
+                node.args, node.keywords, tensor_ty.input_name_positions
+            )
             args, return_ty, inst = synthesize_call(
-                tensor_ty, node.args, node, self.ctx, None
+                tensor_ty, resolved_args, node, self.ctx, None
             )
             register_effects(self.ctx, [Effect.ANY])  # worst-case safe approximation
             # (we'll need to do better if tensored functions become non-experimental)
@@ -1361,7 +1382,7 @@ class ExprSynthesizer(AstVisitor[tuple[ast.expr, Type]]):
 
         elif f := ENGINE.get_instance_func(ty, "__call__"):
             args = node.args if f.is_static else [node.func, *node.args]
-            return f.synthesize_call(args, node, self.ctx)
+            return f.synthesize_call(args, node.keywords, node, self.ctx)
         else:
             raise GuppyTypeError(NotCallableError(node.func, ty))
 
@@ -1546,7 +1567,7 @@ def try_coerce_to(
         f = ENGINE.get_instance_func(act, name)
         assert f is not None
         call = fake_call(name, node, [node])
-        node, subst = f.check_call([node], exp, call, ctx)
+        node, subst = f.check_call([node], [], exp, call, ctx)
         assert len(subst) == 0, "Coercion methods are not generic"
         return node
     return None
@@ -1830,6 +1851,42 @@ def register_effects(ctx: Context, effects: Iterable[Effect]) -> None:
     """Registers known effects for the function currently being checked."""
     assert ctx.current_caller is not None
     ENGINE.register_effects(ctx.current_caller, effects)
+
+
+def resolve_named_args(
+    pos: Sequence[ast.expr],
+    named: list[ast.keyword],
+    named_pos: dict[str, int],
+    callee: Definition | None = None,
+) -> list[ast.expr]:
+    """Resolve positional and named arguments into a single positional argument list."""
+
+    def named_arg_positions() -> Iterator[tuple[int, ast.expr]]:
+        for keyword in named:
+            if keyword.arg is None:
+                raise GuppyError(
+                    UnsupportedError(keyword, "Keyword argument unpacking")
+                )
+            if keyword.arg not in named_pos:
+                err = AbsentNamedArgument(keyword, keyword.arg, tuple(named_pos))
+                if callee is not None and callee.defined_at is not None:
+                    definition_span = (
+                        function_header_span(callee.defined_at)
+                        if isinstance(callee.defined_at, ast.FunctionDef)
+                        else callee.defined_at
+                    )
+                    err.add_sub_diagnostic(
+                        AbsentNamedArgument.CalleeDefinedHere(
+                            definition_span, callee.name
+                        )
+                    )
+                raise GuppyError(err)
+            yield named_pos[keyword.arg], keyword.value
+
+    resolved = list(pos)
+    for i, arg in sorted(named_arg_positions(), key=(lambda kw: kw[0])):
+        resolved.insert(i, arg)
+    return resolved
 
 
 def synthesize_call(

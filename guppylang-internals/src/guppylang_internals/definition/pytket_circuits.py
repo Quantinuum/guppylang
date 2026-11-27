@@ -19,6 +19,7 @@ from guppylang_internals.checker.errors.comptime_errors import PytketSignatureMi
 from guppylang_internals.checker.expr_checker import (
     check_call,
     make_global_call,
+    resolve_named_args,
     synthesize_call,
 )
 from guppylang_internals.checker.func_checker import (
@@ -377,20 +378,31 @@ class ParsedPytketDef(CallableDef, CompilableDef, CallableEffects):
 
     @override
     def check_call(
-        self, args: list[ast.expr], ty: Type, node: ast.Call, ctx: Context
+        self,
+        args: list[ast.expr],
+        named_args: list[ast.keyword],
+        ty: Type,
+        node: ast.Call,
+        ctx: Context,
     ) -> tuple[ast.expr, Subst]:
         """Checks the return type of a function call against a given type."""
         # Use default implementation from the expression checker
+        args = resolve_named_args(args, named_args, self.ty.input_name_positions, self)
         args, subst, inst = check_call(self.ty, args, ty, node, ctx, self)
         node = with_loc(node, make_global_call(self, args, inst))
         return node, subst
 
     @override
     def synthesize_call(
-        self, args: list[ast.expr], node: AstNode, ctx: Context
+        self,
+        args: list[ast.expr],
+        named_args: list[ast.keyword],
+        node: AstNode,
+        ctx: Context,
     ) -> tuple[ast.expr, Type]:
         """Synthesizes the return type of a function call."""
         # Use default implementation from the expression checker
+        args = resolve_named_args(args, named_args, self.ty.input_name_positions, self)
         args, ty, inst = synthesize_call(self.ty, args, node, ctx, self)
         node = with_loc(node, make_global_call(self, args, inst))
         return node, ty
