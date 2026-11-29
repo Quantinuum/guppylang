@@ -147,7 +147,7 @@ class LivenessAnalysis[VId: Hashable](BackwardAnalysis[LivenessDomain[VId]]):
 
 
 # Set of variables that are definitely assigned at the start of a BB
-type DefAssignmentDomain[VId: Hashable] = set[VId]
+type DefAssignmentDomain[VId: Hashable] = dict[VId, BB | None]
 
 # Set of variables that are assigned on (at least) some paths to a BB. Definitely
 # assigned variables are a subset of this
@@ -197,7 +197,7 @@ class AssignmentAnalysis[VId: Hashable](ForwardAnalysis[AssignmentDomain[VId]]):
     def initial(self) -> AssignmentDomain[VId]:
         # Note that definite assignment must start with `all_vars` instead of only
         # `ass_before_entry` since we want to compute the *greatest* fixpoint.
-        return self.all_vars, self.maybe_ass_before_entry
+        return dict.fromkeys(self.all_vars), self.maybe_ass_before_entry
 
     def include_unreachable(self) -> bool:
         return self._include_unreachable
@@ -206,10 +206,18 @@ class AssignmentAnalysis[VId: Hashable](ForwardAnalysis[AssignmentDomain[VId]]):
         # We always include the variables that are definitely assigned before the entry,
         # even if the join is empty
         if len(ts) == 0:
-            return self.ass_before_entry, self.ass_before_entry
+            return dict.fromkeys(self.ass_before_entry), self.ass_before_entry
 
-        def_ass = set.intersection(*(def_ass for def_ass, _ in ts))
-        maybe_ass = set.union(*(maybe_ass for _, maybe_ass in ts))
+        def_ass, _ = ts[0]
+        def_ass = dict(def_ass)  # copy to avoid mutating the original
+        maybe_ass = set.union(*(m for _d, m in ts))
+        for d, _ in ts[1:]:
+            # Intersect keys
+            for k in [v for v in def_ass if v not in d]:
+                del def_ass[k]
+            for v, bb in d.items():
+                if v in def_ass and def_ass[v] != bb:
+                    def_ass[v] = None  # Replace values with `None` where different
         return def_ass, maybe_ass
 
     def apply_bb(
@@ -218,7 +226,7 @@ class AssignmentAnalysis[VId: Hashable](ForwardAnalysis[AssignmentDomain[VId]]):
         stats = self.stats[bb]
         def_ass_before, maybe_ass_before = val_before
         return (
-            def_ass_before | stats.assigned.keys(),
+            {**def_ass_before, **dict.fromkeys(stats.assigned.keys(), bb)},
             maybe_ass_before | stats.assigned.keys(),
         )
 
