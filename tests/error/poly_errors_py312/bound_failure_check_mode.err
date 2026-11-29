@@ -1,0 +1,12 @@
+Error: Expected a copyable type (at $FILE:15:21)
+   | 
+13 | @guppy
+14 | def main(q: qubit) -> int:
+15 |     return foo(mk(), q)
+   |                      ^ Expected a copyable type, got type `qubit` which is not
+   |                        implicitly copyable
+
+Note: Cannot instantiate `T := qubit` in `forall V, T. (V, T) -> V` since
+`qubit` is not implicitly copyable
+
+Guppy compilation failed due to 1 previous error

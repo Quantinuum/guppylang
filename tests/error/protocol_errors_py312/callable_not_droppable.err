@@ -6,6 +6,9 @@ Error: Expected a droppable type (at $FILE:16:13)
    |              ^ Expected a droppable type, got type `qubit` which is not
    |                implicitly droppable
 
+Note: Cannot instantiate `T := qubit` in `forall T. (Ignore, T @owned) -> int`
+since `qubit` is not implicitly droppable
+
 Note: Error occurred while checking the instantiation `Callable[[qubit], int] :=
 Ignore`
 
