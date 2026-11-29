@@ -197,6 +197,12 @@ class AssignmentAnalysis[VId: Hashable](ForwardAnalysis[AssignmentDomain[VId]]):
     def initial(self) -> AssignmentDomain[VId]:
         # Note that definite assignment must start with `all_vars` instead of only
         # `ass_before_entry` since we want to compute the *greatest* fixpoint.
+        # ALAN: however, I think this won't work, since the None-values will prevent
+        # any variable (other than that assigned by the block itself) gaining a non-None
+        # assigning block (which doesn't seem wrong, but seems contrary to the comment).
+        # So that *might* be ok, but in which case the comment above is wrong ;-).
+        # If it doesn't work, we'll need ForwardsAnalysis to pass the BB to initial(),
+        # and use it as the value here.
         return dict.fromkeys(self.all_vars), self.maybe_ass_before_entry
 
     def include_unreachable(self) -> bool:
