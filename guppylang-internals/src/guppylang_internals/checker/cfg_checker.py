@@ -9,7 +9,7 @@ import collections
 import itertools
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import ClassVar
+from typing import ClassVar, assert_never
 
 from guppylang_internals.ast_util import line_col
 from guppylang_internals.cfg.bb import BB, ModifierAssignment
@@ -265,6 +265,44 @@ def check_cfg(
     return linearity_checked_cfg
 
 
+def supports_dom_edge(ty: Type) -> bool:
+    """Determines if a variable of the given type
+    can be passed down a nonlocal `dom` edge in the Hugr.
+
+    A temporary measure until https://github.com/Quantinuum/tket2/issues/1883
+    is solved, (TODO) can be removed after that."""
+    from tket_exts import measurement
+
+    from guppylang_internals.tys.ty import (
+        BoundTypeVar,
+        EnumType,
+        ExistentialTypeVar,
+        FunctionType,
+        NoneType,
+        NumericType,
+        OpaqueType,
+        StructType,
+        TupleType,
+    )
+
+    if not ty.copyable:
+        return False
+
+    match ty:
+        case OpaqueType():
+            return ty.to_hugr(None) != measurement.measurement_t
+        case TupleType():
+            return all(supports_dom_edge(elt) for elt in ty.element_types)
+        case FunctionType() | NoneType() | NumericType() | EnumType():
+            return True
+        case FunctionDefType() | BoundTypeVar() | ExistentialTypeVar():
+            return False
+        case StructType():
+            return all(supports_dom_edge(field.ty) for field in ty.fields)
+        case x:
+            assert_never(x)
+
+
 @dataclass(frozen=True)
 class VarNotDefinedError(Error):
     title: ClassVar[str] = "Variable not defined"
@@ -499,7 +537,7 @@ def check_bb(
         v.name: (compiled[def_bb], v)
         for v in inputs
         if (def_bb := cfg.ass_before.get(bb, {}).get(v.name)) is not None
-        and v.ty.copyable
+        and supports_dom_edge(v.ty)
     }
     checked_bb = CheckedBB(
         bb.idx,
@@ -508,7 +546,9 @@ def check_bb(
         reachable=bb.reachable,
         sig=Signature(inputs, outputs, dummy_outputs),
         vars_from_dominators=vars_from_dominators,
-        dom_vars_out=[ctx.locals[v] for v in dom_vars_out if ctx.locals[v].ty.copyable],
+        dom_vars_out=[
+            ctx.locals[v] for v in dom_vars_out if supports_dom_edge(ctx.locals[v].ty)
+        ],
     )
     checked_bb.successors = [None] * len(bb.successors)  # type: ignore[list-item]
     checked_bb.branch_pred = bb.branch_pred

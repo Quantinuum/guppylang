@@ -11,6 +11,7 @@ from guppylang_internals.checker.cfg_checker import (
     CheckedCFG,
     Row,
     Signature,
+    supports_dom_edge,
 )
 from guppylang_internals.checker.core import Place, PlaceId, Variable
 from guppylang_internals.compiler.builder import BlockBuilder, DFBuilder, ops
@@ -132,7 +133,7 @@ def compile_bb(
     for v_name, (dom_bb, v) in bb.vars_from_dominators.items():
         assert isinstance(v, Variable)
         assert v_name == v.name
-        assert v.ty.copyable
+        assert supports_dom_edge(v.ty)
         dfg[v] = dom_var_wires[(dom_bb, v.id)]
 
     dfg = StmtCompiler(ctx).compile_stmts(bb.statements, dfg)
