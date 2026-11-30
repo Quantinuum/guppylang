@@ -56,7 +56,6 @@ jobs:
               --start-point-max-versions 1 \
               --testbed Linux \
               --github-actions '${{ secrets.GITHUB_TOKEN }}'
-          exit 1
 
       - name: Run codspeed benchmarks
         uses: CodSpeedHQ/action@v5
