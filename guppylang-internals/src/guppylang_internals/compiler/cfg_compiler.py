@@ -58,8 +58,13 @@ def compile_cfg(
     )
 
     blocks: dict[CheckedBB[Place], tuple[ToNode, Sequence[hc.Block | None]]] = {}
+    dom_edge_sources: dict[tuple[CheckedBB[Place], PlaceId], Wire] = {}
     for bb in cfg.bbs:
-        blocks[bb] = compile_bb(bb, builder, container, bb == cfg.entry_bb, ctx)
+        node, adaptors, new_dom_edge_sources = compile_bb(
+            bb, builder, container, bb == cfg.entry_bb, dom_edge_sources, ctx
+        )
+        blocks[bb] = (node, adaptors)
+        dom_edge_sources.update({(bb, v): w for v, w in new_dom_edge_sources.items()})
     for bb in cfg.bbs:
         block, adaptors = blocks[bb]
         for i, (succ, adaptor) in enumerate(zip(bb.successors, adaptors, strict=True)):
@@ -78,16 +83,20 @@ def compile_bb(
     builder: hc.Cfg,
     outer: DFBuilder,
     is_entry: bool,
+    dom_var_wires: Mapping[tuple[CheckedBB[Place], PlaceId], Wire],
     ctx: CompilerContext,
-) -> tuple[ToNode, Sequence[hc.Block | None]]:
-    """Compiles a single basic block to Hugr. Returns the block,
-    and for each successor an optional extra block which must intervene
-    on the edge to that successor.
+) -> tuple[ToNode, Sequence[hc.Block | None], Mapping[PlaceId, Wire]]:
+    """Compiles a single basic block to Hugr. Returns
+    * the Hugr block,
+    * for each successor an optional extra block which must intervene
+      on the edge to that successor
+    * a mapping from variables in `bb.dom_vars_out` to their final Wire
     """
     # The exit BB is completely empty
     if bb.is_exit:
         assert len(bb.statements) == 0
-        return builder.exit, []
+        assert bb.vars_from_dominators == {}
+        return builder.exit, [], {}
 
     # Unreachable BBs (besides the exit) should have been removed by now
     assert bb.reachable
@@ -99,13 +108,24 @@ def compile_bb(
         inputs = bb.sig.input_row
         hugr_block = builder.add_entry()
     else:
-        inputs = sort_vars(bb.sig.input_row)
+        inputs = sort_vars(
+            [
+                v
+                for v in bb.sig.input_row
+                if not (isinstance(v, Variable) and v.name in bb.vars_from_dominators)
+            ]
+        )
         hugr_block = builder.add_block(*(v.ty.to_hugr(ctx) for v in inputs))
     block = BlockBuilder(hugr_block, builder, outer)
     # Add input node and compile the statements
     dfg = DFContainer(block, ctx)
     for v, wire in zip(inputs, block.input_node, strict=True):
         dfg[v] = wire
+    for v_name, (dom_bb, v) in bb.vars_from_dominators.items():
+        assert isinstance(v, Variable)
+        assert v_name == v.name
+        dfg[v] = dom_var_wires[(dom_bb, v.id)]
+
     dfg = StmtCompiler(ctx).compile_stmts(bb.statements, dfg)
 
     # If we branch, we also have to compile the branch predicate
@@ -122,10 +142,23 @@ def compile_bb(
     # to filter outputs down to those required by each successor if necessary.
     outputs: Sequence[Place]
     succ_adaptors: list[hc.Block | None] = [None for _ in bb.successors]
-    if len(bb.successors) == 1:
+    # Identify variables actually used by any successor block *not* via dom edges
+    out_rows_without_dom = [
+        [
+            p
+            for p in row
+            if not (
+                isinstance(p.id, Variable.Id)
+                and p.id.name in succ_bb.vars_from_dominators
+            )
+        ]
+        for (row, succ_bb) in zip(bb.sig.output_rows, bb.successors, strict=True)
+    ]
+
+    if len(out_rows_without_dom) == 1:
         # The easy case is if we don't branch: We just output all variables that are
         # specified by the signature
-        [outputs] = bb.sig.output_rows
+        [outputs] = out_rows_without_dom
         if not bb.successors[0].is_exit:
             outputs = sort_vars(outputs)  # Keep consistent with successor
     else:
@@ -133,14 +166,13 @@ def compile_bb(
         # must always be unconditional)
         assert not any(succ.is_exit for succ in bb.successors)
 
-        # Identify all variables used by any successor block
         var_map: Mapping[PlaceId, Place] = {
-            p.id: p for row in bb.sig.output_rows for p in row
+            p.id: p for row in out_rows_without_dom for p in row
         }
         outputs = sort_vars(list(var_map.values()))
         # Can we use 'Dom` edges for droppable outputs? I think no - each output is
         # used by some BB as an actual input, so we must pass them as explicit outputs.
-        for i, r in enumerate(bb.sig.output_rows):
+        for i, r in enumerate(out_rows_without_dom):
             if len(r) == len(var_map):
                 assert {p.id for p in r} == {p.id for p in var_map.values()}
                 # Can jump directly
@@ -160,7 +192,7 @@ def compile_bb(
                 succ_adaptors[i] = tgt_block
 
     block.set_block_outputs(branch_port, *(dfg[v] for v in outputs))
-    return block, succ_adaptors
+    return block, succ_adaptors, {v.id: dfg[v] for v in bb.dom_vars_out}
 
 
 def insert_return_vars(cfg: CheckedCFG[Place]) -> None:

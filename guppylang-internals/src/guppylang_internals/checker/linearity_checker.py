@@ -1211,4 +1211,9 @@ def check_cfg_linearity(
     for bb in cfg.bbs:
         checked[bb].predecessors = [checked[pred] for pred in bb.predecessors]
         checked[bb].successors = [checked[succ] for succ in bb.successors]
+        checked[bb].vars_from_dominators = {
+            k: (checked[dom_bb], v)
+            for k, (dom_bb, v) in bb.vars_from_dominators.items()
+        }
+        checked[bb].dom_vars_out = bb.dom_vars_out
     return result_cfg
