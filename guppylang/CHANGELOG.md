@@ -14,6 +14,14 @@ This changelog documents user-facing changes to the Guppy language excluding cha
 
 As of version `1.0.0`, the Guppy language is considered stable. An extended changelog for this version can be found [here](#101-2026-08-03).
 
+## [1.2.4](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.2.3...guppylang-v1.2.4) (2026-11-30)
+
+
+### Bug Fixes
+
+* Prohibit require in structs and declare in protocols (#2602)([37d5bf1](https://github.com/Quantinuum/guppylang/commit/37d5bf12b13db89498f21e02a5d0e20f8d348959))
+* Respect user provided link name on comptime functions (#2593)([9b266fd](https://github.com/Quantinuum/guppylang/commit/9b266fd50bf70a9e6b3d3f5b601114223b5485bd))
+
 ## [1.2.3](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.2.2...guppylang-v1.2.3) (2026-11-26)
 
 
