@@ -117,13 +117,7 @@ def compile_bb(
         inputs = bb.sig.input_row
         hugr_block = builder.add_entry()
     else:
-        inputs = sort_vars(
-            [
-                v
-                for v in bb.sig.input_row
-                if not (isinstance(v, Variable) and v.name in bb.vars_from_dominators)
-            ]
-        )
+        inputs = sort_vars(bb.sig.input_row)
         hugr_block = builder.add_block(*(v.ty.to_hugr(ctx) for v in inputs))
     block = BlockBuilder(hugr_block, builder, outer)
     # Add input node and compile the statements
@@ -152,23 +146,10 @@ def compile_bb(
     # to filter outputs down to those required by each successor if necessary.
     outputs: Sequence[Place]
     succ_adaptors: list[hc.Block | None] = [None for _ in bb.successors]
-    # Identify variables actually used by any successor block *not* via dom edges
-    out_rows_without_dom = [
-        [
-            p
-            for p in row
-            if not (
-                isinstance(p.id, Variable.Id)
-                and p.id.name in succ_bb.vars_from_dominators
-            )
-        ]
-        for (row, succ_bb) in zip(bb.sig.output_rows, bb.successors, strict=True)
-    ]
-
-    if len(out_rows_without_dom) == 1:
+    if len(bb.successors) == 1:
         # The easy case is if we don't branch: We just output all variables that are
         # specified by the signature
-        [outputs] = out_rows_without_dom
+        [outputs] = bb.sig.output_rows
         if not bb.successors[0].is_exit:
             outputs = sort_vars(outputs)  # Keep consistent with successor
     else:
@@ -176,13 +157,14 @@ def compile_bb(
         # must always be unconditional)
         assert not any(succ.is_exit for succ in bb.successors)
 
+        # Identify all variables used by any successor block
         var_map: Mapping[PlaceId, Place] = {
-            p.id: p for row in out_rows_without_dom for p in row
+            p.id: p for row in bb.sig.output_rows for p in row
         }
         outputs = sort_vars(list(var_map.values()))
         # Can we use 'Dom` edges for droppable outputs? I think no - each output is
         # used by some BB as an actual input, so we must pass them as explicit outputs.
-        for i, r in enumerate(out_rows_without_dom):
+        for i, r in enumerate(bb.sig.output_rows):
             if len(r) == len(var_map):
                 assert {p.id for p in r} == {p.id for p in var_map.values()}
                 # Can jump directly

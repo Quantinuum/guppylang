@@ -445,10 +445,28 @@ def check_bb(
         )
         raise GuppyError(_assigned_in_modifier_error(x, use, assignment))
 
-    # Check the basic block
+    # Check the basic block. First compute the variables available.
+    # The logic here mirrors how these variables are excluded from `outputs` below.
+    vars_from_dominators = {
+        # Safe to access compiled[dom_bb] because we check BB's reached along paths
+        # (and any dominator appears on every possible path).
+        v.name: (compiled[dom_bb], v)
+        for v_name in cfg.live_before.get(bb, {})
+        if bb not in [cfg.entry_bb, cfg.exit_bb]
+        # Linearity checking requires live variables to be accounted for, so we cannot:
+        #   if v_name in bb.vars.used
+        # ...as this would remove vars_from_dominators of *successors* but not of bb.
+        if isinstance(dom_bb := cfg.ass_before.get(bb, {}).get(v_name), BB)
+        # dom_vars_out contains only Variables which were allowed by supports_dom_edge.
+        if (v := compiled[dom_bb].dom_vars_out.get(v_name)) is not None
+    }
+    locals = {
+        **{v.name: v for v in inputs},
+        **{v.name: v for _, v in vars_from_dominators.values()},
+    }
     ctx = Context(
         globals,
-        Locals({v.name: v for v in inputs}),
+        Locals(locals),
         generic_args,
         modified_block_name_base=modified_block_name_base,
         modified_block_counter=modified_block_counter,
@@ -524,10 +542,21 @@ def check_bb(
             raise GuppyError(power_err)
 
     # Finally, we need to compute the signature of the basic block.
-    # Note the inputs/outputs include threading of values from dominators,
-    # even though these will be removed when we compile to Hugr
+    # Remove values that the successor block will get directly from a dominator, i.e.
+    # that do not need to be inputs (mirroring logic for `vars_from_dominators` above).
     outputs = [
-        [ctx.locals[x] for x in cfg.live_before[succ] if x in ctx.locals]
+        [
+            ctx.locals[x]
+            for x in cfg.live_before[succ]
+            if x in ctx.locals  # Rule out globals first
+            and (
+                succ in [cfg.entry_bb, cfg.exit_bb]
+                or not isinstance(cfg.ass_before.get(succ, {}).get(x), BB)
+                # We cannot use `compiled` because we have not necessarily reached
+                # this BB through all dominators of this BB's *successor*.
+                or not supports_dom_edge(ctx.locals[x].ty)
+            )
+        ]
         for succ in bb.successors
     ]
     dummy_outputs = [
@@ -536,18 +565,13 @@ def check_bb(
     ]
 
     # Also prepare the successor list so we can fill it in later
-    vars_from_dominators = {
-        v.name: (compiled[def_bb], v)
-        for v in inputs
-        if bb not in [cfg.entry_bb, cfg.exit_bb]
-        if (def_bb := cfg.ass_before.get(bb, {}).get(v.name)) is not None
-        if supports_dom_edge(v.ty)
-    }
     checked_bb = CheckedBB(
         bb.idx,
         checked_cfg,
         checked_stmts,
         reachable=bb.reachable,
+        # We could filter out vars_from_dominators from inputs here, but that would
+        # only affect dummy basic blocks, for which we don't care.
         sig=Signature(inputs, outputs, dummy_outputs),
         vars_from_dominators=vars_from_dominators,
         dom_vars_out={
