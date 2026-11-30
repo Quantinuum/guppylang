@@ -499,7 +499,7 @@ def check_bb(
         v.name: (compiled[def_bb], v)
         for v in inputs
         if (def_bb := cfg.ass_before.get(bb, {}).get(v.name)) is not None
-        and not v.ty.linear
+        and v.ty.copyable
     }
     checked_bb = CheckedBB(
         bb.idx,

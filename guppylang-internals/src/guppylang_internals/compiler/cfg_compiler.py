@@ -124,6 +124,7 @@ def compile_bb(
     for v_name, (dom_bb, v) in bb.vars_from_dominators.items():
         assert isinstance(v, Variable)
         assert v_name == v.name
+        assert v.ty.copyable
         dfg[v] = dom_var_wires[(dom_bb, v.id)]
 
     dfg = StmtCompiler(ctx).compile_stmts(bb.statements, dfg)
