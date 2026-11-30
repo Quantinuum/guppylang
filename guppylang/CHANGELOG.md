@@ -19,17 +19,8 @@ As of version `1.0.0`, the Guppy language is considered stable. An extended chan
 
 ### Bug Fixes
 
-* Prohibit require in structs and declare in protocols (#2573)([dcf9144](https://github.com/Quantinuum/guppylang/commit/dcf9144c6679a91805f0a276bf1c14e2f11fd201))
-* Respect user provided link name on comptime functions (#2588)([ade8fdb](https://github.com/Quantinuum/guppylang/commit/ade8fdb847f4cf68e5b31fa7fffae2561459a496))
-* Add order edges for panic effects to all array accesses (#2531)([c012d02](https://github.com/Quantinuum/guppylang/commit/c012d0271b115b7660f42adf251f47efc7e34cce))
 * Handle signed divisors in integer division (#2535)([64a90be](https://github.com/Quantinuum/guppylang/commit/64a90bef983b9cc828937c27ce765d4acd8e48b8))
-* Recompute used extensions after applying optimisation passes (#2553)([bdbf9c5](https://github.com/Quantinuum/guppylang/commit/bdbf9c5b317a34363b1d91ff309f7533ea5a5340))
 * Restrict `empty_array` to non-copyable types (#2527)([9a91a13](https://github.com/Quantinuum/guppylang/commit/9a91a13729c7c6d5632b790f8c4f7ce26130526c))
-
-
-### Code Refactoring
-
-* Decouple selene dependencies from guppylang compiler (#2497)([333d10d](https://github.com/Quantinuum/guppylang/commit/333d10ddc9d42881c5a65316f6502369badd590c))
 
 
 ### Documentation
