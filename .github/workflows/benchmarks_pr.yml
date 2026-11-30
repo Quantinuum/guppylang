@@ -59,7 +59,7 @@ jobs:
 
       - name: Run codspeed benchmarks
         uses: CodSpeedHQ/action@v5
-        if: ${{ success() || failure() && steps.bencher.conclusion == 'failure' }}
+        if: ${{ success() || (failure() && steps.bencher.conclusion == 'failure') }}
         with:
           mode: simulation
           run: uv run pytest tests/ --codspeed -k "not executable" -p no:nb_regression -v --durations=0
