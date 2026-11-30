@@ -123,8 +123,9 @@ class ComptimeVariable(Variable):
         # Values that define a custom __getattr__ that in turn access internal fields
         # (such as `GuppyStructObject`) would recurse infinitely on completely
         # uninitialized objects (such as those produced by the standard deepcopy
-        # strategy). We avoid this entirely by not even trying to (unnecessarily) copy
-        # the value.
+        # strategy). We avoid this entirely by not even trying to copy the value, even
+        # though this might be slightly unsafe as we are not guaranteed the Python value
+        # is immutable.
         return replace(
             self,
             ty=copy.deepcopy(self.ty, memo),
