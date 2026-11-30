@@ -43,6 +43,10 @@ guppylang-internals = { workspace = true }
 miette-py = { workspace = true }
 # CFG shared outputs must survive the Python model round trip (HUGR #3300).
 hugr = { git = "https://github.com/Quantinuum/hugr", subdirectory = "hugr-py", rev = "924113b5df3279f65a6064ad94788e541618cc3d" }
+# Keep the Cell definitions, type replacement, and QIS lowering on the same revision.
+tket-exts = { git = "https://github.com/Quantinuum/tket2", subdirectory = "tket/tket-exts", rev = "99b9e6fa272bc001ce71523539e8cc04e0a62d97" }
+tket = { git = "https://github.com/Quantinuum/tket2", subdirectory = "tket/tket-py", rev = "99b9e6fa272bc001ce71523539e8cc04e0a62d97" }
+selene-hugr-qis-compiler = { git = "https://github.com/Quantinuum/tket2", subdirectory = "tket/qis-compiler", rev = "99b9e6fa272bc001ce71523539e8cc04e0a62d97" }
 # Uncomment these to test the latest dependency version during development
 # hugr = { git = "https://github.com/quantinuum/hugr", subdirectory = "hugr-py", rev = "a4da8ef" }
 # tket = { git = "https://github.com/quantinuum/tket2", subdirectory = "tket-py", rev = "cdb47dd" }
