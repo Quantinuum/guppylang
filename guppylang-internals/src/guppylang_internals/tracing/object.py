@@ -358,9 +358,7 @@ class GuppyObject(DunderMixin):
             raise GuppyComptimeError(
                 "Subscripting a frozenarray in a comptime context is not supported yet"
             )
-        raise RuntimeError(
-            "Subscripting an unknown object shouldn't have happened"
-        )
+        raise RuntimeError("Subscripting an unknown object shouldn't have happened")
 
     @hide_trace
     def __getattr__(self, key: str) -> Any:
