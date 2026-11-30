@@ -92,6 +92,7 @@ from guppylang_internals.checker.errors.type_errors import (
     TypeApplyNotGenericError,
     TypeInferenceError,
     TypeMismatchError,
+    TypeParamBoundErrorNote,
     UnaryOperatorNotDefinedError,
     WrongNumberOfArgsError,
 )
@@ -1665,6 +1666,7 @@ def check_num_args(
 def type_check_args(
     inputs: list[ast.expr],
     func_ty: FunctionType,
+    quantified_func_ty: FunctionType,
     subst: Subst,
     free_var_mapping: Mapping[ExistentialVar, Parameter],
     ctx: Context,
@@ -1691,7 +1693,29 @@ def type_check_args(
                 arg = s[var].to_arg()
                 match param, arg:
                     case TypeParam(), TypeArg() as arg:
-                        check_arg, check_subst = param.check_arg(arg, a)
+                        try:
+                            check_arg, check_subst = param.check_arg(arg, a)
+                        except GuppyTypeError as err:
+                            unsatisfied_bound = (
+                                "copyable"
+                                if param.must_be_copyable and not arg.ty.copyable
+                                else (
+                                    "droppable"
+                                    if param.must_be_droppable and not arg.ty.droppable
+                                    else None
+                                )
+                            )
+                            if unsatisfied_bound is not None:
+                                err.error.add_sub_diagnostic(
+                                    TypeParamBoundErrorNote(
+                                        None,
+                                        param,
+                                        quantified_func_ty,
+                                        arg.ty,
+                                        unsatisfied_bound,
+                                    )
+                                )
+                            raise
                         subst |= check_subst
                         subst[var] = check_arg.ty
                     case ConstParam(), ConstArg() as arg:
@@ -1859,7 +1883,9 @@ def synthesize_call(
         elif isinstance(var, ExistentialConstVar):
             inst_tele[ix] = ConstArg(var)
 
-    args, subst = type_check_args(args, unquantified, {}, var_mapping, ctx, node)
+    args, subst = type_check_args(
+        args, unquantified, func_ty, {}, var_mapping, ctx, node
+    )
 
     # Success implies that the substitution is closed
     assert all(not t.unsolved_vars for t in subst.values())
@@ -1950,7 +1976,9 @@ def check_call(
         elif isinstance(var, ExistentialConstVar):
             inst_tele[ix] = ConstArg(var)
     # Try to infer more by checking against the arguments
-    inputs, subst = type_check_args(inputs, unquantified, subst, var_mapping, ctx, node)
+    inputs, subst = type_check_args(
+        inputs, unquantified, func_ty, subst, var_mapping, ctx, node
+    )
 
     # Also make sure we found an instantiation for all free vars in the type we're
     # checking against

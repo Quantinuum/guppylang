@@ -118,6 +118,18 @@ class NonLinearInstantiateError(Error):
 
 
 @dataclass(frozen=True)
+class TypeParamBoundErrorNote(Note):
+    message: ClassVar[str] = (
+        "Cannot instantiate `{param.name} := {ty}` in `{func_ty}` since `{ty}` is not "
+        "implicitly {bound}"
+    )
+    param: TypeParam
+    func_ty: FunctionType
+    ty: Type
+    bound: str
+
+
+@dataclass(frozen=True)
 class TypeInferenceError(Error):
     title: ClassVar[str] = "Cannot infer type"
     span_label: ClassVar[str] = (
