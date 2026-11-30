@@ -1,5 +1,58 @@
 # Changelog
 
+## [1.3.0-rc0](https://github.com/Quantinuum/guppylang/compare/guppylang-internals-v1.2.4...guppylang-internals-v1.3.0-rc0) (2026-11-30)
+
+
+### Bug Fixes
+
+* Provide cleaner error when calling a callable struct with the wrong number of arguments (#2605)([ddadcc6](https://github.com/Quantinuum/guppylang/commit/ddadcc6dd51b63efb6f7de0826222aa5e0c3be47))
+* Restore outer custom call state after nested calls (#2606)([7f98c01](https://github.com/Quantinuum/guppylang/commit/7f98c0181e2ab052cd3533c989501e1c593aed8a))
+* Error on subscripting frozenarray in comptime (#2601)([79f2cd2](https://github.com/Quantinuum/guppylang/commit/79f2cd21175a5a899d32eb18c1224e573a081653))
+* Prohibit require in structs and declare in protocols (#2573)([dcf9144](https://github.com/Quantinuum/guppylang/commit/dcf9144c6679a91805f0a276bf1c14e2f11fd201))
+* Coerce values from explicit comptime expressions (#2595)([a158672](https://github.com/Quantinuum/guppylang/commit/a158672aa5bf25645ad1c13e5eae3f3a32d8b6f3))
+* Respect user provided link name on comptime functions (#2588)([ade8fdb](https://github.com/Quantinuum/guppylang/commit/ade8fdb847f4cf68e5b31fa7fffae2561459a496))
+* Add order edges for panic effects to all array accesses (#2531)([c012d02](https://github.com/Quantinuum/guppylang/commit/c012d0271b115b7660f42adf251f47efc7e34cce))
+* Do not shorten comptime tuples when the type is shorter than the value (#2568)([2cbbccd](https://github.com/Quantinuum/guppylang/commit/2cbbccd4ab121595287d0c14e0ad197ec0dc7d3d))
+* Coerce values assigned to struct fields (#2518)([a2e0812](https://github.com/Quantinuum/guppylang/commit/a2e08120121c1a68534eb131b00200b28468f852))
+* Use the unwrapped function for source-file lookup (#2533)([9b4123b](https://github.com/Quantinuum/guppylang/commit/9b4123b484c2c33642430e92f80915e46e2b9b94))
+* Reject using overloads as higher-order values during checking (#2534)([37e72dc](https://github.com/Quantinuum/guppylang/commit/37e72dcfbbf0423ec52bea72439d25d12d3e6555))
+* Check nested modifier arguments in the enclosing unitary context (#2506)([aef9042](https://github.com/Quantinuum/guppylang/commit/aef90420cc4d4c5facf44dfdf6f075f36388a484))
+* Freeze Python lists before passing them to Guppy (#2541)([d337326](https://github.com/Quantinuum/guppylang/commit/d33732677b26f7ce291147f48a08d7b80457b07c))
+* Ensure that call graph is not overwritten during checking (#2492)([c2f2fea](https://github.com/Quantinuum/guppylang/commit/c2f2fea4ab7ccaf01accc98af666d854a7877385))
+* @guppy.overload for struct dunder methods (#2439)([ba62d21](https://github.com/Quantinuum/guppylang/commit/ba62d217f3f3cbb7b0f369ae5c56a45e66800de8))
+* Restrict `empty_array` to non-copyable types (#2527)([9a91a13](https://github.com/Quantinuum/guppylang/commit/9a91a13729c7c6d5632b790f8c4f7ce26130526c))
+* Release custom call checker contexts after use (#2537)([ef5ee10](https://github.com/Quantinuum/guppylang/commit/ef5ee10a5f8057c9cdbca0979b3852a68c0481e4))
+* Raise minimum `tket` version to 0.15.15 (#2525)([5a06a25](https://github.com/Quantinuum/guppylang/commit/5a06a25b81dbf2d8b8ec14a30fff34f6d64ce7a1))
+* Ignore docstrings in guppy.unitary classes (#2514)([698b9a4](https://github.com/Quantinuum/guppylang/commit/698b9a4ce492c1ac1791f921b02f987a2c8c5712))
+* Compile and lower comptime functions with fully qualified names (#2517)([fdf3c4a](https://github.com/Quantinuum/guppylang/commit/fdf3c4ab621fa41521f0676f4395fb26e3d0cca0))
+* Reject whole-value uses of mixed quantum/classical structs and tuples under dagger  (#2493)([7b24318](https://github.com/Quantinuum/guppylang/commit/7b2431847225ad92e504762d39225dad925dd016))
+* Fix linearity checking of struct and tuple fields in control blocks (#2474)([dfaffd9](https://github.com/Quantinuum/guppylang/commit/dfaffd9cf5d713ca8087bd222e288200c2f4811f))
+* Detect qubits in struct and enum fields (#2476)([5575989](https://github.com/Quantinuum/guppylang/commit/5575989eb760cce0e7ea3348aaf7fcae4e0b2552))
+* Support combined callable modifier bounds (#2447)([290beb2](https://github.com/Quantinuum/guppylang/commit/290beb2a1cb6dd19bc29bc13f515c2116900ec91))
+* Avoid retaining the entire call stack when storing frames for compilation stage (#2417)([f501b3a](https://github.com/Quantinuum/guppylang/commit/f501b3a13009f0abfb586444402091081de0dac9))
+
+
+### Code Refactoring
+
+* Make qubit finder exhaustive over type variants (#2507)([faafef7](https://github.com/Quantinuum/guppylang/commit/faafef7f1790fa44da9bb440ee874fce75db69e6))
+
+
+### Features
+
+* Explain which type parameter failed a Copy or Drop bound (#2599)([114134f](https://github.com/Quantinuum/guppylang/commit/114134faf102d5a02f30543fb88b9b1ae4bba28d))
+* Add `global_phase` method (#2228)([768fbdd](https://github.com/Quantinuum/guppylang/commit/768fbdd3931ee00ab789b89174fe78c9a47d6a3e))
+* Enable `power` modifier (#2550)([4cf704e](https://github.com/Quantinuum/guppylang/commit/4cf704e795d2ef9187a95ac8ebd9abe3fd6fdceb))
+* Check protocols on struct (#2556)([efe6151](https://github.com/Quantinuum/guppylang/commit/efe61515f6852efaca18f30287d204203f045601))
+* Treat types implementing `__call__` as `Callable` (#2549)([2a950bb](https://github.com/Quantinuum/guppylang/commit/2a950bbb9fe0806ae5ed25150254f4b284283a12))
+* Add rich diagnostics for recursive type definitions (#2467)([3bf2558](https://github.com/Quantinuum/guppylang/commit/3bf255894378515ec2d35e9692a102f29198d2b1))
+* Add loading edges in the callgraph (#2392)([3ce6dad](https://github.com/Quantinuum/guppylang/commit/3ce6dad9243a4ea5c72688b5309f24e20c8f6783))
+
+
+### Performance Improvements
+
+* Avoid generating redundant order edges where a weak effect is subsumed by its strong counterpart (#2590)([5729d36](https://github.com/Quantinuum/guppylang/commit/5729d36656bcfe5a7362be246bdb56ee92c502d2))
+* Select required CFG predecessor outputs for successors through basic blocks instead of conditionals (#2311)([57ef780](https://github.com/Quantinuum/guppylang/commit/57ef78030cb85686b923258ee654efc70bda2b6e))
+
 ## [1.2.4](https://github.com/Quantinuum/guppylang/compare/guppylang-internals-v1.2.3...guppylang-internals-v1.2.4) (2026-11-30)
 
 

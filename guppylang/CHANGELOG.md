@@ -14,6 +14,42 @@ This changelog documents user-facing changes to the Guppy language excluding cha
 
 As of version `1.0.0`, the Guppy language is considered stable. An extended changelog for this version can be found [here](#101-2026-08-03).
 
+## [1.3.0-rc0](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.2.4...guppylang-v1.3.0-rc0) (2026-11-30)
+
+
+### Bug Fixes
+
+* Prohibit require in structs and declare in protocols (#2573)([dcf9144](https://github.com/Quantinuum/guppylang/commit/dcf9144c6679a91805f0a276bf1c14e2f11fd201))
+* Respect user provided link name on comptime functions (#2588)([ade8fdb](https://github.com/Quantinuum/guppylang/commit/ade8fdb847f4cf68e5b31fa7fffae2561459a496))
+* Add order edges for panic effects to all array accesses (#2531)([c012d02](https://github.com/Quantinuum/guppylang/commit/c012d0271b115b7660f42adf251f47efc7e34cce))
+* Handle signed divisors in integer division (#2535)([64a90be](https://github.com/Quantinuum/guppylang/commit/64a90bef983b9cc828937c27ce765d4acd8e48b8))
+* Recompute used extensions after applying optimisation passes (#2553)([bdbf9c5](https://github.com/Quantinuum/guppylang/commit/bdbf9c5b317a34363b1d91ff309f7533ea5a5340))
+* Restrict `empty_array` to non-copyable types (#2527)([9a91a13](https://github.com/Quantinuum/guppylang/commit/9a91a13729c7c6d5632b790f8c4f7ce26130526c))
+
+
+### Code Refactoring
+
+* Decouple selene dependencies from guppylang compiler (#2497)([333d10d](https://github.com/Quantinuum/guppylang/commit/333d10ddc9d42881c5a65316f6502369badd590c))
+
+
+### Documentation
+
+* Fix docstring formatting in `guppylang.std.qsystem` module (#2536)([c91ab18](https://github.com/Quantinuum/guppylang/commit/c91ab1875d6b1d0b64efb888bd9bab67673adeff))
+* Clarify state_output partial state handling (#2370)([f40ab64](https://github.com/Quantinuum/guppylang/commit/f40ab646fdd02fc7fd1f09acaceb6ba10d657877))
+
+
+### Features
+
+* Add `global_phase` method (#2228)([768fbdd](https://github.com/Quantinuum/guppylang/commit/768fbdd3931ee00ab789b89174fe78c9a47d6a3e))
+* Enable `power` modifier (#2550)([4cf704e](https://github.com/Quantinuum/guppylang/commit/4cf704e795d2ef9187a95ac8ebd9abe3fd6fdceb))
+* Add array reductions, extrema, sorting and search (#2519)([96d1ea2](https://github.com/Quantinuum/guppylang/commit/96d1ea29933e7ad267a978b3d9a4b91f8b85f8fa))
+* Add array mutation and rotation utilities (#2515)([77aa9d1](https://github.com/Quantinuum/guppylang/commit/77aa9d118f3e0a9cc4abcad1fab1acdb815d2efe))
+* Add array construction and reshaping utilities (#2513)([6cb5d61](https://github.com/Quantinuum/guppylang/commit/6cb5d6138f98e0d62ed944d1b4864bb5b562dd12))
+* Add safe array access and value searches (#2500)([acf8ee3](https://github.com/Quantinuum/guppylang/commit/acf8ee388a7e7ccd7d315037d7f26a8911a8f577))
+* Add boolean array measurement utilities (#2485)([dea36cd](https://github.com/Quantinuum/guppylang/commit/dea36cd9338a829d59e13f6b62c9231a19f01f2d))
+* Add optimization to `GuppyLibrary` compilation (#2422)([ccfce5d](https://github.com/Quantinuum/guppylang/commit/ccfce5d120f2b00666a651dcc140f58a9434cc24))
+* `random_advance` method for native Guppy RNG (#2442)([204c1a1](https://github.com/Quantinuum/guppylang/commit/204c1a189ae59be1447b03c735998d107a4b915a))
+
 ## [1.2.4](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.2.3...guppylang-v1.2.4) (2026-11-30)
 
 
