@@ -7,7 +7,7 @@ Operates on CFGs produced by the `CFGBuilder`. Produces a `CheckedCFG` consistin
 import ast
 import collections
 import itertools
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import ClassVar
 
@@ -74,6 +74,15 @@ class CheckedBB[V](BB):
     """
 
     sig: Signature[V] = field(default_factory=Signature.empty)
+    """ Variables *used* either in the BB or its dominators (unlike `def_ass_before` or
+    `ass_before` which includes variables not used), and their (dominating) defining BB.
+    Unfortunately this has to be keyed by string as Variable is not hashable;
+    TODO consider parametrizing by variable-id as well as V, or making Variable hash."""
+    vars_from_dominators: Mapping[str, tuple["CheckedBB[V]", V]] = field(
+        default_factory=dict
+    )
+    """ Variables from this BB to be used via nonlocal `dom` edges by dominated BBs."""
+    dom_vars_out: Iterable[V] = field(default_factory=frozenset)
 
 
 class CheckedCFG[V](BaseCFG[CheckedBB[V]]):
@@ -140,6 +149,11 @@ def check_cfg(
     inout_vars = [v for v in inputs if InputFlags.Inout in v.flags]
     cfg.analyze(ass_before, ass_before, [v.name for v in inout_vars])
     captured_live_names = ass_before & cfg.live_before[cfg.entry_bb].keys()
+    dom_edge_sources: dict[BB, set[str]] = {}
+    for bb in cfg.bbs:
+        for v, src in cfg.ass_before.get(bb, {}).items():
+            if src is not None:
+                dom_edge_sources.setdefault(src, set()).add(v)
 
     # We start by compiling the entry BB
     checked_cfg: CheckedCFG[Variable] = CheckedCFG([v.ty for v in inputs], return_ty)
@@ -148,6 +162,8 @@ def check_cfg(
         checked_cfg,
         inputs,
         return_ty,
+        frozenset(dom_edge_sources.get(cfg.entry_bb, set())),
+        {},
         generic_args,
         globals,
         modified_block_name_base,
@@ -187,6 +203,8 @@ def check_cfg(
                 checked_cfg,
                 input_row,
                 return_ty,
+                frozenset(dom_edge_sources.get(bb, set())),
+                compiled,
                 generic_args,
                 globals,
                 modified_block_name_base,
@@ -352,6 +370,8 @@ def check_bb(
     checked_cfg: CheckedCFG[Variable],
     inputs: Row[Variable],
     return_ty: Type,
+    dom_vars_out: frozenset[str],
+    compiled: Mapping[BB, CheckedBB[Variable]],
     generic_args: dict[str, Argument],
     globals: Globals,
     modified_block_name_base: str,
@@ -462,7 +482,9 @@ def check_bb(
             power_err.add_sub_diagnostic(AssignedInModifierError.PowerExplanation(None))
             raise GuppyError(power_err)
 
-    # Finally, we need to compute the signature of the basic block
+    # Finally, we need to compute the signature of the basic block.
+    # Note the inputs/outputs include threading of values from dominators,
+    # even though these will be removed when we compile to Hugr
     outputs = [
         [ctx.locals[x] for x in cfg.live_before[succ] if x in ctx.locals]
         for succ in bb.successors
@@ -473,12 +495,20 @@ def check_bb(
     ]
 
     # Also prepare the successor list so we can fill it in later
+    vars_from_dominators = {
+        v.name: (compiled[def_bb], v)
+        for v in inputs
+        if (def_bb := cfg.ass_before.get(bb, {}).get(v.name)) is not None
+        and not v.ty.linear
+    }
     checked_bb = CheckedBB(
         bb.idx,
         checked_cfg,
         checked_stmts,
         reachable=bb.reachable,
         sig=Signature(inputs, outputs, dummy_outputs),
+        vars_from_dominators=vars_from_dominators,
+        dom_vars_out=[ctx.locals[v] for v in dom_vars_out],
     )
     checked_bb.successors = [None] * len(bb.successors)  # type: ignore[list-item]
     checked_bb.branch_pred = bb.branch_pred
