@@ -290,6 +290,9 @@ def supports_dom_edge(ty: Type) -> bool:
 
     match ty:
         case OpaqueType():
+            assert not ty.unsolved_vars
+            if ty.bound_vars:
+                return False
             return ty.to_hugr(None) != measurement.measurement_t
         case TupleType():
             return all(supports_dom_edge(elt) for elt in ty.element_types)
@@ -536,8 +539,9 @@ def check_bb(
     vars_from_dominators = {
         v.name: (compiled[def_bb], v)
         for v in inputs
+        if bb not in [cfg.entry_bb, cfg.exit_bb]
         if (def_bb := cfg.ass_before.get(bb, {}).get(v.name)) is not None
-        and supports_dom_edge(v.ty)
+        if supports_dom_edge(v.ty)
     }
     checked_bb = CheckedBB(
         bb.idx,

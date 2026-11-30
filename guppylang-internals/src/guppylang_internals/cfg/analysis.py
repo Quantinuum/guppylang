@@ -176,6 +176,7 @@ class AssignmentAnalysis[VId: Hashable](ForwardAnalysis[AssignmentDomain[VId]]):
         self,
         stats: dict[BB, VariableStats[VId]],
         ass_before_entry: set[VId],
+        entry: BB,
         maybe_ass_before_entry: set[VId],
         include_unreachable: bool = False,
     ) -> None:
@@ -188,6 +189,7 @@ class AssignmentAnalysis[VId: Hashable](ForwardAnalysis[AssignmentDomain[VId]]):
         self.stats = stats
         self.ass_before_entry = ass_before_entry
         self.maybe_ass_before_entry = maybe_ass_before_entry
+        self.entry = entry
         self.all_vars = (
             set.union(*(set(stat.assigned.keys()) for stat in stats.values()))
             | ass_before_entry
@@ -203,7 +205,13 @@ class AssignmentAnalysis[VId: Hashable](ForwardAnalysis[AssignmentDomain[VId]]):
         # So that *might* be ok, but in which case the comment above is wrong ;-).
         # If it doesn't work, we'll need ForwardsAnalysis to pass the BB to initial(),
         # and use it as the value here.
-        return dict.fromkeys(self.all_vars), self.maybe_ass_before_entry
+        return (
+            {
+                **dict.fromkeys(self.all_vars),
+                **dict.fromkeys(self.ass_before_entry, self.entry),
+            },
+            self.maybe_ass_before_entry,
+        )
 
     def include_unreachable(self) -> bool:
         return self._include_unreachable
@@ -212,7 +220,9 @@ class AssignmentAnalysis[VId: Hashable](ForwardAnalysis[AssignmentDomain[VId]]):
         # We always include the variables that are definitely assigned before the entry,
         # even if the join is empty
         if len(ts) == 0:
-            return dict.fromkeys(self.ass_before_entry), self.ass_before_entry
+            return dict.fromkeys(
+                self.ass_before_entry, self.entry
+            ), self.ass_before_entry
 
         def_ass, _ = ts[0]
         def_ass = dict(def_ass)  # copy to avoid mutating the original
