@@ -358,7 +358,7 @@ class GuppyObject(DunderMixin):
             raise GuppyComptimeError(
                 "Subscripting a frozenarray in a comptime context is not supported yet"
             )
-        raise GuppyComptimeError(
+        raise RuntimeError(
             "Subscripting an unknown object shouldn't have happened"
         )
 
