@@ -567,6 +567,11 @@ class ExprChecker(AstVisitor[tuple[ast.expr, Subst]]):
             ), subst
 
         elif callee := ENGINE.get_instance_func(func_ty, "__call__"):
+            if not callee.is_static:
+                # Check user-written arguments before adding the implicit instance.
+                check_num_args(
+                    len(callee.ty.inputs) - 1, len(node.args), node, callee.ty
+                )
             args = node.args if callee.is_static else [node.func, *node.args]
             return callee.check_call(args, ty, node, self.ctx)
         else:
@@ -1361,6 +1366,9 @@ class ExprSynthesizer(AstVisitor[tuple[ast.expr, Type]]):
             ), return_ty
 
         elif f := ENGINE.get_instance_func(ty, "__call__"):
+            if not f.is_static:
+                # Check user-written arguments before adding the implicit instance.
+                check_num_args(len(f.ty.inputs) - 1, len(node.args), node, f.ty)
             args = node.args if f.is_static else [node.func, *node.args]
             return f.synthesize_call(args, node, self.ctx)
         else:
