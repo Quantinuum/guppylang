@@ -119,7 +119,12 @@ class ComptimeVariable(Variable):
     static_value: Any
 
     def __deepcopy__(self, memo: dict[int, Any]) -> "ComptimeVariable":
-        """Copy checker data while preserving the referenced Python runtime value."""
+        # Copy checker data while preserving the referenced Python runtime value.
+        # Values that define a custom __getattr__ that in turn access internal fields
+        # (such as `GuppyStructObject`) would recurse infinitely on completely
+        # uninitialized objects (such as those produced by the standard deepcopy
+        # strategy). We avoid this entirely by not even trying to (unnecessarily) copy
+        # the value.
         return replace(
             self,
             ty=copy.deepcopy(self.ty, memo),
