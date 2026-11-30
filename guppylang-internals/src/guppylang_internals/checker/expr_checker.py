@@ -1696,7 +1696,7 @@ def type_check_args(
                         try:
                             check_arg, check_subst = param.check_arg(arg, a)
                         except GuppyTypeError as err:
-                            bound = (
+                            unsatisfied_bound = (
                                 "copyable"
                                 if param.must_be_copyable and not arg.ty.copyable
                                 else (
@@ -1705,14 +1705,14 @@ def type_check_args(
                                     else None
                                 )
                             )
-                            if bound is not None:
+                            if unsatisfied_bound is not None:
                                 err.error.add_sub_diagnostic(
                                     TypeParamBoundErrorNote(
                                         None,
                                         param,
                                         quantified_func_ty,
                                         arg.ty,
-                                        bound,
+                                        unsatisfied_bound,
                                     )
                                 )
                             raise
