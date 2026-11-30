@@ -3,7 +3,6 @@
 from collections.abc import Callable
 from guppylang.decorator import guppy
 from guppylang.std.builtins import nat, owned, array
-import pytest
 
 
 def test_struct_bound(validate):
@@ -146,7 +145,6 @@ def test_instantiate_method(validate):
     validate(main.compile_function())
 
 
-@pytest.mark.xfail(reason="Needs https://github.com/Quantinuum/guppylang/pull/2549")
 def test_callable(validate):
     @guppy.struct
     class Bar(Callable[[], nat]):
@@ -157,6 +155,6 @@ def test_callable(validate):
     @guppy
     def main() -> nat:
         x = Bar()
-        return x(x)
+        return x()
 
     validate(main.compile_function())
