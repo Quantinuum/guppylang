@@ -3,7 +3,7 @@
 Borrowed operations thread their handle to preserve sequencing. Operations through
 separate copies have no relative ordering without another dependency.
 Compilation and execution require a compiler and backend implementing the
-`tket.cell` extension. Thread safety and re-entry checks depend on the selected backend.
+`tket.cell` extension.
 """
 
 from typing import no_type_check
@@ -95,13 +95,10 @@ class Cell[T]:
         payload and a result. Both may be linear. Use tuples to carry multiple
         arguments or results, and `None` for no additional value.
 
-        The default sequential backend marks this cell unavailable throughout
-        the callback. Payload access, copying or freeing a handle through an
-        alias during the callback panics. Identity comparisons remain allowed
-        because they do not access the payload. Normal return installs the
-        replacement payload before making the cell available again; an abort
-        does not promise restoration.
-
-        Other backends must provide their own synchronization and re-entry
-        guarantees. The compiler does not reject aliases statically.
+        The callback has exclusive access to the payload. Reading, writing,
+        swapping, or mapping the same cell through an alias during the callback
+        panics. The callback can still compare, copy, and free aliases. An alias
+        freed here returns `nothing` because `map` retains its own handle.
+        On normal return, the cell stores the replacement before releasing
+        exclusive access.
         """

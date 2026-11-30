@@ -306,21 +306,20 @@ def test_map_restores_payload_and_availability(run_int_fn):
     run_int_fn(main, 172)
 
 
-def test_map_allows_identity_comparison(run_int_fn):
+def test_map_allows_alias_operations(run_int_fn):
     @guppy
-    def compare(
-        value: int, handles: tuple[Cell[int], Cell[int]] @ owned
-    ) -> tuple[int, tuple[bool, Cell[int], Cell[int]]]:
-        left, right = handles
-        return value, (left == right, left, right)
+    def compare(value: int, alias: Cell[int] @ owned) -> tuple[int, bool]:
+        other = alias.copy()
+        same = alias == other
+        other.free().unwrap_nothing()
+        alias.free().unwrap_nothing()
+        return value, same
 
     @guppy
     def main() -> int:
         p = Cell(42)
-        left_alias, right_alias = p.copy(), p.copy()
-        same, left, right = p.map(compare, (left_alias, right_alias))
-        left.free().unwrap_nothing()
-        right.free().unwrap_nothing()
+        alias = p.copy()
+        same = p.map(compare, alias)
         return int(same) + p.free().unwrap()
 
     run_int_fn(main, 43)
