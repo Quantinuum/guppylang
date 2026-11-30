@@ -508,7 +508,7 @@ def check_bb(
         reachable=bb.reachable,
         sig=Signature(inputs, outputs, dummy_outputs),
         vars_from_dominators=vars_from_dominators,
-        dom_vars_out=[ctx.locals[v] for v in dom_vars_out],
+        dom_vars_out=[ctx.locals[v] for v in dom_vars_out if ctx.locals[v].ty.copyable],
     )
     checked_bb.successors = [None] * len(bb.successors)  # type: ignore[list-item]
     checked_bb.branch_pred = bb.branch_pred
