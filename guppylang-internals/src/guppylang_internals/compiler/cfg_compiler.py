@@ -59,12 +59,20 @@ def compile_cfg(
 
     blocks: dict[CheckedBB[Place], tuple[ToNode, Sequence[hc.Block | None]]] = {}
     dom_edge_sources: dict[tuple[CheckedBB[Place], PlaceId], Wire] = {}
-    for bb in cfg.bbs:
+
+    def compile_after_dominators(bb: CheckedBB[Place]) -> None:
+        if bb in blocks:
+            return
+        for dom_block, _ in bb.vars_from_dominators.values():
+            compile_after_dominators(dom_block)
         node, adaptors, new_dom_edge_sources = compile_bb(
             bb, builder, container, bb == cfg.entry_bb, dom_edge_sources, ctx
         )
         blocks[bb] = (node, adaptors)
         dom_edge_sources.update({(bb, v): w for v, w in new_dom_edge_sources.items()})
+
+    for bb in cfg.bbs:
+        compile_after_dominators(bb)
     for bb in cfg.bbs:
         block, adaptors = blocks[bb]
         for i, (succ, adaptor) in enumerate(zip(bb.successors, adaptors, strict=True)):
