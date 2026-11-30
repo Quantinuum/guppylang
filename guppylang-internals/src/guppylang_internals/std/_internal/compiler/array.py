@@ -338,6 +338,24 @@ class ArrayCompiler(CustomCallCompiler):
     """Base class for custom array op compilers."""
 
     @property
+    def elem_copyable(self) -> bool:
+        """Whether the array element type is copyable at the Guppy level."""
+        match self.type_args:
+            case [TypeArg(ty=elem_ty), _]:
+                return elem_ty.copyable
+            case _:
+                raise InternalGuppyError("Invalid array type args")
+
+    @property
+    def elem_droppable(self) -> bool:
+        """Whether the array element type is droppable at the Guppy level."""
+        match self.type_args:
+            case [TypeArg(ty=elem_ty), _]:
+                return elem_ty.droppable
+            case _:
+                raise InternalGuppyError("Invalid array type args")
+
+    @property
     def elem_ty(self) -> ht.Type:
         """The element type for the array op that is being compiled."""
         match self.type_args:
@@ -377,10 +395,10 @@ class NewArrayCompiler(ArrayCompiler):
         return self.builder.add_op(array_new(self.elem_ty, len(elems)), *elems)
 
     def compile(self, args: list[Wire]) -> list[Wire]:
-        if self.elem_ty.type_bound() == ht.TypeBound.Linear:
-            return [self.build_linear_array(args)]
-        else:
+        if self.elem_copyable:
             return [self.build_classical_array(args)]
+        else:
+            return [self.build_linear_array(args)]
 
 
 class ArrayGetitemCompiler(ArrayCompiler):
@@ -416,12 +434,10 @@ class ArrayGetitemCompiler(ArrayCompiler):
 
     def compile_with_inouts(self, args: list[Wire]) -> CallReturnWires:
         [array, idx] = args
-        [elem_ty_arg, _] = self.type_args
-        assert isinstance(elem_ty_arg, TypeArg)
-        if not elem_ty_arg.ty.copyable:
-            return self._build_linear_getitem(array, idx)
-        else:
+        if self.elem_copyable:
             return self._build_classical_getitem(array, idx)
+        else:
+            return self._build_linear_getitem(array, idx)
 
     def compile(self, args: list[Wire]) -> list[Wire]:
         raise InternalGuppyError("Call compile_with_inouts instead")
@@ -433,10 +449,14 @@ class ArraySetitemCompiler(ArrayCompiler):
     Arguments:
         elem_first: If `True`, then compiler will assume that the element wire comes
             before the index wire. Defaults to `False`.
+        overwrite: If `True`, assigning to a full slot of a droppable, non-copyable
+            element drops the old element first. If `False`, the slot must be empty,
+            as `put` requires. Defaults to `True`.
     """
 
-    def __init__(self, elem_first: bool = False):
+    def __init__(self, elem_first: bool = False, overwrite: bool = True):
         self.elem_first = elem_first
+        self.overwrite = overwrite
 
     def _build_classical_setitem(
         self, array: Wire, idx: Wire, elem: Wire
@@ -461,6 +481,27 @@ class ArraySetitemCompiler(ArrayCompiler):
     ) -> CallReturnWires:
         """Constructs `array.__setitem__` for linear arrays."""
         idx = self.builder.add_op(convert_itousize(), idx)
+
+        if self.overwrite and self.elem_droppable:
+            # Plain assignment overwrites affine elements, but `barray_return`
+            # only accepts an empty (borrowed) slot. Borrow and drop an old value
+            # when the slot is still full; an existing hole is left unchanged.
+            array, is_borrowed = self.builder.add_op(
+                barray_is_borrowed(self.elem_ty, self.length), array, idx
+            )
+            conditional = self.builder.add_conditional(is_borrowed, array, idx)
+
+            not_borrowed = conditional.add_case(0)
+            old_array, old_idx = not_borrowed.inputs()
+            old_array, _ = not_borrowed.add_op(
+                barray_borrow(self.elem_ty, self.length), old_array, old_idx
+            )
+            not_borrowed.set_outputs(old_array, old_idx)
+
+            borrowed = conditional.add_case(1)
+            borrowed.set_outputs(*borrowed.inputs())
+            array, idx = conditional.outputs()
+
         arr = self.builder.add_op(
             barray_return(self.elem_ty, self.length),
             array,
@@ -477,10 +518,10 @@ class ArraySetitemCompiler(ArrayCompiler):
         [array, idx, elem] = args
         if self.elem_first:
             elem, idx = idx, elem
-        if self.elem_ty.type_bound() == ht.TypeBound.Linear:
-            return self._build_linear_setitem(array, idx, elem)
-        else:
+        if self.elem_copyable:
             return self._build_classical_setitem(array, idx, elem)
+        else:
+            return self._build_linear_setitem(array, idx, elem)
 
     def compile(self, args: list[Wire]) -> list[Wire]:
         raise InternalGuppyError("Call compile_with_inouts instead")
@@ -517,7 +558,7 @@ class ArrayDiscardAllUsedCompiler(ArrayCompiler):
     """Compiler for the `_array_discard_all_used` method."""
 
     def compile(self, args: list[Wire]) -> list[Wire]:
-        if self.elem_ty.type_bound() == ht.TypeBound.Linear:
+        if not self.elem_copyable:
             [arr] = args
             self.builder.add_op(
                 barray_discard_all_borrowed(self.elem_ty, self.length),
