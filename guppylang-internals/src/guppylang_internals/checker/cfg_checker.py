@@ -7,7 +7,7 @@ Operates on CFGs produced by the `CFGBuilder`. Produces a `CheckedCFG` consistin
 import ast
 import collections
 import itertools
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import ClassVar, assert_never
 
@@ -82,7 +82,7 @@ class CheckedBB[V](BB):
         default_factory=dict
     )
     """ Variables from this BB to be used via nonlocal `dom` edges by dominated BBs."""
-    dom_vars_out: Iterable[V] = field(default_factory=frozenset)
+    dom_vars_out: Mapping[str, V] = field(default_factory=dict)
 
 
 class CheckedCFG[V](BaseCFG[CheckedBB[V]]):
@@ -550,9 +550,11 @@ def check_bb(
         reachable=bb.reachable,
         sig=Signature(inputs, outputs, dummy_outputs),
         vars_from_dominators=vars_from_dominators,
-        dom_vars_out=[
-            ctx.locals[v] for v in dom_vars_out if supports_dom_edge(ctx.locals[v].ty)
-        ],
+        dom_vars_out={
+            v: ctx.locals[v]
+            for v in dom_vars_out
+            if supports_dom_edge(ctx.locals[v].ty)
+        },
     )
     checked_bb.successors = [None] * len(bb.successors)  # type: ignore[list-item]
     checked_bb.branch_pred = bb.branch_pred

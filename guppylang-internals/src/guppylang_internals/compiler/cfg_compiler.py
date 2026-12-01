@@ -202,7 +202,7 @@ def compile_bb(
                 succ_adaptors[i] = tgt_block
 
     block.set_block_outputs(branch_port, *(dfg[v] for v in outputs))
-    return block, succ_adaptors, {v.id: dfg[v] for v in bb.dom_vars_out}
+    return block, succ_adaptors, {v.id: dfg[v] for v in bb.dom_vars_out.values()}
 
 
 def insert_return_vars(cfg: CheckedCFG[Place]) -> None:
