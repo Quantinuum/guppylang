@@ -480,6 +480,25 @@ class GuppyStructObject(DunderMixin):
         return lambda *xs: TracingDefMixin(func)(self, *xs)
 
     @hide_trace
+    def __getitem__(self, item: Any) -> Any:
+        func = ENGINE.get_instance_func(self._ty, "__getitem__")
+        if func is None:
+            raise GuppyComptimeError(
+                f"Expression of struct type `{self._ty}` is not subscriptable"
+            )
+        return TracingDefMixin(func)(self, item)
+
+    @hide_trace
+    def __setitem__(self, item: Any, value: Any) -> None:
+        func = ENGINE.get_instance_func(self._ty, "__setitem__")
+        if func is None:
+            raise GuppyComptimeError(
+                f"Expression of struct type `{self._ty}` does not support item "
+                "assignment"
+            )
+        TracingDefMixin(func)(self, item, value)
+
+    @hide_trace
     def __setattr__(self, key: str, value: Any) -> None:
         if key in self._field_values:
             if self._frozen:

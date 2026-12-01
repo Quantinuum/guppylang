@@ -118,3 +118,32 @@ def test_load_constructor(validate):
         return S
 
     validate(test.compile_function())
+
+
+def test_dunder_subscript(run_int_fn):
+    @guppy.struct
+    class S:
+        x: int
+        y: int
+
+        @guppy
+        def __getitem__(self: "S", item: int) -> int:
+            if item == 0:
+                return self.x
+            return self.y
+
+        @guppy
+        def __setitem__(self: "S", item: int, value: int) -> None:
+            if item == 0:
+                self.x = value
+            else:
+                self.y = value
+
+    @guppy.comptime
+    def main() -> int:
+        s = S(40, 2)
+        s[0] = 39
+        s[1] = 3
+        return s[0] + s[1]
+
+    run_int_fn(main, 42)
