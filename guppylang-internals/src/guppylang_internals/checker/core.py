@@ -125,7 +125,8 @@ class ComptimeVariable(Variable):
         # uninitialized objects (such as those produced by the standard deepcopy
         # strategy). We avoid this entirely by not even trying to copy the value, even
         # though this might be slightly unsafe as we are not guaranteed the Python value
-        # is immutable.
+        # is immutable. However, we should not mutate the value in place anyway since it
+        # is supplied by the user and mutation would not be very nice ...
         return replace(
             self,
             ty=copy.deepcopy(self.ty, memo),
