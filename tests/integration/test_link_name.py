@@ -20,16 +20,16 @@ def qualifier(request) -> str:
     return f"{tmp.__module__}.{request.node.originalname}"
 
 
-def _func_names(package: Package) -> set[str]:
+def _func_names(package: Package) -> list[str]:
     hugr = package.modules[0]
 
-    return {
+    return [
         n.op.f_name for n in hugr.values() if isinstance(n.op, (FuncDefn, FuncDecl))
-    }
+    ]
 
 
 def _func_names_excluding_main(package: Package, qualifier: str) -> set[str]:
-    func_names = _func_names(package)
+    func_names = set(_func_names(package))
     try:
         func_names.remove(f"{qualifier}.<locals>.main")
     except KeyError:
@@ -69,8 +69,8 @@ def test_func_link_name_annotated():
     @link_name("some.other.qualified.name")
     def main_dec() -> None: ...
 
-    assert _func_names(main_def.compile()) == {"some.qualified.name"}
-    assert _func_names(main_dec.compile()) == {"some.other.qualified.name"}
+    assert _func_names(main_def.compile()) == ["some.qualified.name"]
+    assert _func_names(main_dec.compile()) == ["some.other.qualified.name"]
 
 
 def test_func_link_name_inferred(qualifier):
@@ -83,8 +83,8 @@ def test_func_link_name_inferred(qualifier):
     @guppy.declare
     def crazy_dec() -> None: ...
 
-    assert _func_names(crazy_def.compile()) == {f"{qualifier}.<locals>.crazy_def"}
-    assert _func_names(crazy_dec.compile()) == {f"{qualifier}.<locals>.crazy_dec"}
+    assert _func_names(crazy_def.compile()) == [f"{qualifier}.<locals>.crazy_def"]
+    assert _func_names(crazy_dec.compile()) == [f"{qualifier}.<locals>.crazy_dec"]
 
 
 def test_struct_member_link_name_annotated(qualifier):
@@ -513,14 +513,18 @@ def test_nested_names_skip_used_link_names(qualifier):
         return invoke(first) + invoke(step) + result
 
     package = main.with_minimal_opt().compile()
-    assert _func_names(package) == {
-        f"{qualifier}.<locals>.main",
-        f"{qualifier}.<locals>.invoke$def step() -> int",
-        f"{qualifier}.<locals>.invoke$def step() -> int#1",
-        "step",
-        "step#1",
-        "step#2",
-    }
+    assert sorted(_func_names(package)) == sorted(
+        [
+            f"{qualifier}.<locals>.main",
+            f"{qualifier}.<locals>.invoke$def step() -> int",
+            f"{qualifier}.<locals>.invoke$def step() -> int#1",
+            "step",
+            "step#1",
+            "step#2",
+        ]
+    )
+    # Check that recompilation produces the same HUGR, including function names,
+    # even after compiling another function in the same process.
     explicit.compile_function()
     assert (
         main.with_minimal_opt().compile().modules[0].to_str()
@@ -529,7 +533,7 @@ def test_nested_names_skip_used_link_names(qualifier):
 
 
 @pytest.mark.parametrize("decorator", [guppy, guppy.comptime])
-def test_duplicate_explicit_link_names(decorator):
+def test_duplicate_explicit_link_names(decorator, qualifier):
     """
     User-provided names may clash with names already emitted. Diagnose these clashes
     in https://github.com/Quantinuum/guppylang/issues/2579.
@@ -549,9 +553,8 @@ def test_duplicate_explicit_link_names(decorator):
     def main() -> int:
         return first() + second()
 
-    hugr = main.with_minimal_opt().compile().modules[0]
-    names = [data.op.f_name for data in hugr.values() if isinstance(data.op, FuncDefn)]
-    assert names.count("shared") == 2
+    names = _func_names(main.with_minimal_opt().compile())
+    assert sorted(names) == sorted([f"{qualifier}.<locals>.main", "shared", "shared"])
 
 
 @pytest.mark.parametrize("decorator", [guppy, guppy.comptime])
@@ -577,11 +580,10 @@ def test_specialized_explicit_link_names_are_unique(decorator):
     def main() -> int:
         return invoke(first) + invoke(second)
 
-    hugr = main.with_minimal_opt().compile().modules[0]
     names = [
-        data.op.f_name
-        for data in hugr.values()
-        if isinstance(data.op, FuncDefn) and data.op.f_name.startswith("invoke$")
+        name
+        for name in _func_names(main.with_minimal_opt().compile())
+        if name.startswith("invoke$")
     ]
     assert sorted(names) == [
         "invoke$def callback() -> int",
