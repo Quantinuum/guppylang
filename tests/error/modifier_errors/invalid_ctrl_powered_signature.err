@@ -1,14 +1,12 @@
-Error: Incompatible signature for custom `ctrl_powered` implementation (at $FILE:20:4)
+Error: Incompatible signature for custom `ctrl_powered` implementation (at $FILE:13:4)
    | 
-18 | 
-19 |     @guppy
-20 |     def ctrl_powered[n: nat](
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^
-   | ...
-23 |         pass
+11 | 
+12 |     @guppy
+13 |     def ctrl_powered(q: qubit, controls: array[qubit, 2], exponent: nat) -> None:
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+14 |         pass
    | ^^^^^^^^^^^^ Expected signature `forall n: nat. (qubit, array[qubit, n],
-   |              nat) -> None`, got `forall n: nat. (qubit, array[qubit, n],
-   |              int) -> None`
+   |              nat) -> None`, got `(qubit, array[qubit, 2], nat) -> None`
 
 Note: A custom `ctrl_powered` implementation must have its parent function's
 signature, followed by an `array[qubit, n]` control input for controlled
