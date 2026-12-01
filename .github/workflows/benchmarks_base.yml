@@ -1,8 +1,11 @@
-name: Benchmark main
+name: Benchmark base branches
 
 on:
   push:
-    branches: main
+    branches:
+      - main
+      - "release/**"
+  workflow_dispatch:
 
 env:
   UV_VERSION: "0.13.9"
@@ -38,7 +41,7 @@ jobs:
           just bench-upload \
                --token '${{ secrets.BENCHER_API_TOKEN }}' \
                --testbed Linux \
-               --branch main \
+               --branch "$GITHUB_REF_NAME" \
                --github-actions '${{ secrets.GITHUB_TOKEN }}' \
 
       - name: Benchmark with CodSpeed
