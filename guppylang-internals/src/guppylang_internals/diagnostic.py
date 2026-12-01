@@ -566,7 +566,7 @@ class MietteRenderer:
             primary_file = main_span.file
 
             # Get entire file directly from sources
-            full_file_lines = self.source.sources[main_span.file]
+            full_file_lines = self.source.all_lines(main_span.file)
             source_text = "\n".join(full_file_lines)
 
             if source_text:
@@ -640,7 +640,7 @@ class MietteRenderer:
         header = f"{self._level_name(child)}: {label} (at {span.start})".rstrip()
         self.buffer.append("")
         self.buffer.append(header)
-        if span.file not in self.source.sources:
+        if not self.source.registered(span.file):
             return
 
         lines = self.source.span_lines(span)
