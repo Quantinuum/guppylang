@@ -1,19 +1,24 @@
-"""Check custom power method declarations and signatures."""
-
-import pytest
+"""Check valid custom power declarations and modifier capabilities."""
 
 from guppylang import guppy
-from guppylang.std.builtins import array, nat, owned
+from guppylang.std.builtins import array, nat
 from guppylang.std.quantum import qubit
-from guppylang_internals.engine import CustomModifiedDefSignatureError
-from guppylang_internals.error import GuppyError
 
 
+# todo: move it in test_modifiers
 def test_power_methods_can_coexist():
     @guppy.unitary
     class gate:
-        @guppy
+        @guppy(daggerable=True)
         def __call__(q: qubit) -> None:
+            pass
+
+        @guppy
+        def controlled[n: nat](q: qubit, controls: array[qubit, n]) -> None:
+            pass
+
+        @guppy
+        def ctrl_daggered[n: nat](q: qubit, controls: array[qubit, n]) -> None:
             pass
 
         @guppy
@@ -37,67 +42,3 @@ def test_power_methods_can_coexist():
             pass
 
     gate.check()
-
-
-def test_ctrl_power_daggered_can_be_the_only_override():
-    @guppy.unitary
-    class gate:
-        @guppy
-        def __call__[m: nat](qs: array[qubit, m]) -> None:
-            pass
-
-        @guppy
-        def ctrl_power_daggered[n: nat, m: nat](
-            qs: array[qubit, m], controls: array[qubit, n], exponent: nat
-        ) -> None:
-            pass
-
-    gate.check()
-
-
-def test_powered_requires_an_exponent():
-    @guppy.unitary
-    class gate:
-        @guppy
-        def __call__() -> None:
-            pass
-
-        @guppy
-        def powered() -> None:
-            pass
-
-    with pytest.raises(GuppyError) as exc:
-        gate.check()
-    assert isinstance(exc.value.error, CustomModifiedDefSignatureError)
-
-
-def test_power_daggered_preserves_parent_ownership():
-    @guppy.unitary
-    class gate:
-        @guppy
-        def __call__(q: qubit) -> None:
-            pass
-
-        @guppy
-        def power_daggered(q: qubit @ owned, exponent: nat) -> None:
-            pass
-
-    with pytest.raises(GuppyError) as exc:
-        gate.check()
-    assert isinstance(exc.value.error, CustomModifiedDefSignatureError)
-
-
-def test_ctrl_powered_requires_a_generic_control_count():
-    @guppy.unitary
-    class gate:
-        @guppy
-        def __call__(q: qubit) -> None:
-            pass
-
-        @guppy
-        def ctrl_powered(q: qubit, controls: array[qubit, 2], exponent: nat) -> None:
-            pass
-
-    with pytest.raises(GuppyError) as exc:
-        gate.check()
-    assert isinstance(exc.value.error, CustomModifiedDefSignatureError)
