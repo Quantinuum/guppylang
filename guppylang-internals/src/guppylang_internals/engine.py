@@ -1171,11 +1171,11 @@ def _strip_control_input(ty: FunctionType) -> FunctionType | None:
         # The last input must be an array of qubits with Inout flags
         return None
 
-    count_lenght = get_array_length(controls.ty)
-    if not isinstance(count_lenght, BoundConstVar):
+    count_length = get_array_length(controls.ty)
+    if not isinstance(count_length, BoundConstVar):
         # The control count must be a generic parameter, as in array[qubit, n].
         return None
-    if not 0 <= count_lenght.idx < len(ty.params):
+    if not 0 <= count_length.idx < len(ty.params):
         # Ensure the control count refers to a valid parameter. E.g, given:
         # @guppy.unitary
         # class Gate[n: nat]:
@@ -1188,14 +1188,14 @@ def _strip_control_input(ty: FunctionType) -> FunctionType | None:
         # The method's n shadows the class's n. It keeps index 2 from [n, m, n],
         # but the parameter table has only two entries after resolving names.
         return None
-    param = ty.params[count_lenght.idx]
-    if not isinstance(param, ConstParam) or param.to_bound() != ConstArg(count_lenght):
+    param = ty.params[count_length.idx]
+    if not isinstance(param, ConstParam) or param.to_bound() != ConstArg(count_length):
         return None
 
     # The control parameter can appear anywhere in the declaration. Shift it
     # beyond the parent's parameters so other references to it cannot match.
     args: list[ConstArg | None] = [None] * len(ty.params)
-    args[count_lenght.idx] = param.to_bound(len(ty.params) - 1)
+    args[count_length.idx] = param.to_bound(len(ty.params) - 1)
     normalized = ty.instantiate_partial(args)
     return FunctionType(
         normalized.inputs[:-1],
