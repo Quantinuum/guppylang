@@ -454,10 +454,14 @@ def check_cfg_unitary(
 def check_modified_def_combinations(
     unitary_flags: UnitaryFlags,
     *,
+    # todo: pack these into a structure
     definition_span: ToSpan,
     has_daggered: bool,
     has_controlled: bool,
     has_ctrl_daggered: bool,
+    has_power_daggered: bool,
+    has_ctrl_powered: bool,
+    has_ctrl_power_daggered: bool,
 ) -> None:
     """Check that custom unitary modifier implementations form a valid set.
 
@@ -480,6 +484,9 @@ def check_modified_def_combinations(
     - If a `@guppy.unitary` class has a `ctrl_daggered` implementation and is marked as
       `daggerable=True`, it must also have a `controlled` implementation, unless
       `__call__` is marked as `controllable=True`.
+    - Powered implementations are always optional. However, `power_daggered`,
+      `ctrl_powered` and `ctrl_power_daggered` require the corresponding base
+      implementations, or proper flags on `__call__`.
     """
     implementations = tuple(
         name
@@ -531,31 +538,66 @@ def check_modified_def_combinations(
                 )
             )
 
+    # We compute which implementations may miss if ctrl_daggered or
+    # ctrl_powered_daggered are present
+    missing_implementations = tuple(
+        name
+        for name, supported in (
+            ("controlled", has_controlled or UnitaryFlags.Control in unitary_flags),
+            ("daggered", has_daggered or UnitaryFlags.Dagger in unitary_flags),
+        )
+        if not supported
+    )
+
     # A custom ctrl_daggered implementation needs both modifier capabilities. Each
     # capability may be provided by a custom implementation or declared on __call__.
-    if has_ctrl_daggered:
-        missing_implementations = [
-            name
-            for name, supported in (
-                (
-                    "controlled",
-                    has_controlled or UnitaryFlags.Control in unitary_flags,
-                ),
-                ("daggered", has_daggered or UnitaryFlags.Dagger in unitary_flags),
+    if has_ctrl_daggered and missing_implementations:
+        required_flag = UnitaryFlags.NoFlags
+        if "controlled" in missing_implementations:
+            required_flag |= UnitaryFlags.Control
+        if "daggered" in missing_implementations:
+            required_flag |= UnitaryFlags.Dagger
+        raise GuppyError(
+            InvalidUnitaryError(
+                definition_span,
+                implementations,
+                missing_implementations,
+                unitary_flags,
+                required_flag,
             )
-            if not supported
-        ]
-        if missing_implementations:
-            required_flag = UnitaryFlags.NoFlags
-            if "controlled" in missing_implementations:
-                required_flag |= UnitaryFlags.Control
-            if "daggered" in missing_implementations:
-                required_flag |= UnitaryFlags.Dagger
+        )
+
+    # Check that custom powered implementations have their base one
+    power_implementations = tuple(
+        name
+        for name, present in (
+            ("power_daggered", has_power_daggered),
+            ("ctrl_powered", has_ctrl_powered),
+            ("ctrl_power_daggered", has_ctrl_power_daggered),
+        )
+        if present
+    )
+
+    for present, base_present, base_name, required_flag in (
+        (has_power_daggered, has_daggered, "daggered", UnitaryFlags.Dagger),
+        (has_ctrl_powered, has_controlled, "controlled", UnitaryFlags.Control),
+        (
+            has_ctrl_power_daggered,
+            has_ctrl_daggered,
+            "ctrl_daggered",
+            UnitaryFlags.Unitary,
+        ),
+    ):
+        if present and not base_present and required_flag not in unitary_flags:
+            required_implementations = (base_name,)
+            if base_name == "ctrl_daggered":
+                # The suggested ctrl_daggered method also needs both capabilities.
+                required_implementations += missing_implementations
             raise GuppyError(
                 InvalidUnitaryError(
                     definition_span,
-                    implementations,
-                    tuple(missing_implementations),
+                    power_implementations,
+                    required_implementations,
                     unitary_flags,
                     required_flag,
                 )

@@ -11,7 +11,7 @@ from guppylang.std.quantum import qubit
 
 @guppy.unitary
 class gate:
-    @guppy
+    @guppy(daggerable=True)
     def __call__(q: qubit) -> None:
         pass
 
