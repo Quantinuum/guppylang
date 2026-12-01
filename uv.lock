@@ -806,7 +806,7 @@ requires-dist = [
     { name = "guppylang-internals", editable = "guppylang-internals" },
     { name = "numpy", specifier = ">=2.2.6,<3" },
     { name = "pytket", specifier = ">=2.7.0" },
-    { name = "selene-hugr-qis-compiler", git = "https://github.com/Quantinuum/tket2?subdirectory=tket%2Fqis-compiler&rev=99b9e6fa272bc001ce71523539e8cc04e0a62d97" },
+    { name = "selene-hugr-qis-compiler", git = "https://github.com/Quantinuum/tket2?subdirectory=tket%2Fqis-compiler&rev=a3dda6104512ee55c30d4aea4557326cc2244ff0" },
     { name = "selene-sim", specifier = "~=0.3.1" },
     { name = "tqdm", specifier = ">=4.70.0" },
 ]
@@ -830,8 +830,8 @@ requires-dist = [
     { name = "hugr", git = "https://github.com/Quantinuum/hugr?subdirectory=hugr-py&rev=924113b5df3279f65a6064ad94788e541618cc3d" },
     { name = "networkx", specifier = ">=3.4.2" },
     { name = "pytket", specifier = ">=2.18.1" },
-    { name = "tket", extras = ["pytket"], git = "https://github.com/Quantinuum/tket2?subdirectory=tket%2Ftket-py&rev=99b9e6fa272bc001ce71523539e8cc04e0a62d97" },
-    { name = "tket-exts", git = "https://github.com/Quantinuum/tket2?subdirectory=tket%2Ftket-exts&rev=99b9e6fa272bc001ce71523539e8cc04e0a62d97" },
+    { name = "tket", extras = ["pytket"], git = "https://github.com/Quantinuum/tket2?subdirectory=tket%2Ftket-py&rev=a3dda6104512ee55c30d4aea4557326cc2244ff0" },
+    { name = "tket-exts", git = "https://github.com/Quantinuum/tket2?subdirectory=tket%2Ftket-exts&rev=a3dda6104512ee55c30d4aea4557326cc2244ff0" },
     { name = "typing-extensions", specifier = ">=4.9.0,<5" },
     { name = "wasmtime", specifier = ">=38.0,<48.1" },
 ]
@@ -2845,7 +2845,7 @@ wheels = [
 [[package]]
 name = "selene-hugr-qis-compiler"
 version = "0.5.3"
-source = { git = "https://github.com/Quantinuum/tket2?subdirectory=tket%2Fqis-compiler&rev=99b9e6fa272bc001ce71523539e8cc04e0a62d97#99b9e6fa272bc001ce71523539e8cc04e0a62d97" }
+source = { git = "https://github.com/Quantinuum/tket2?subdirectory=tket%2Fqis-compiler&rev=a3dda6104512ee55c30d4aea4557326cc2244ff0#a3dda6104512ee55c30d4aea4557326cc2244ff0" }
 dependencies = [
     { name = "hugr" },
     { name = "typing-extensions" },
@@ -3082,7 +3082,7 @@ wheels = [
 [[package]]
 name = "tket"
 version = "0.15.16"
-source = { git = "https://github.com/Quantinuum/tket2?subdirectory=tket%2Ftket-py&rev=99b9e6fa272bc001ce71523539e8cc04e0a62d97#99b9e6fa272bc001ce71523539e8cc04e0a62d97" }
+source = { git = "https://github.com/Quantinuum/tket2?subdirectory=tket%2Ftket-py&rev=a3dda6104512ee55c30d4aea4557326cc2244ff0#a3dda6104512ee55c30d4aea4557326cc2244ff0" }
 dependencies = [
     { name = "hugr" },
     { name = "tket-eccs" },
@@ -3097,12 +3097,12 @@ pytket = [
 [[package]]
 name = "tket-eccs"
 version = "0.6.0"
-source = { git = "https://github.com/Quantinuum/tket2?subdirectory=tket%2Ftket-eccs&rev=99b9e6fa272bc001ce71523539e8cc04e0a62d97#99b9e6fa272bc001ce71523539e8cc04e0a62d97" }
+source = { git = "https://github.com/Quantinuum/tket2?subdirectory=tket%2Ftket-eccs&rev=a3dda6104512ee55c30d4aea4557326cc2244ff0#a3dda6104512ee55c30d4aea4557326cc2244ff0" }
 
 [[package]]
 name = "tket-exts"
 version = "0.14.3"
-source = { git = "https://github.com/Quantinuum/tket2?subdirectory=tket%2Ftket-exts&rev=99b9e6fa272bc001ce71523539e8cc04e0a62d97#99b9e6fa272bc001ce71523539e8cc04e0a62d97" }
+source = { git = "https://github.com/Quantinuum/tket2?subdirectory=tket%2Ftket-exts&rev=a3dda6104512ee55c30d4aea4557326cc2244ff0#a3dda6104512ee55c30d4aea4557326cc2244ff0" }
 dependencies = [
     { name = "hugr" },
 ]
