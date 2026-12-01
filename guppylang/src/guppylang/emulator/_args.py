@@ -6,6 +6,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
+import numpy.typing as npt
 import tket_exts
 from guppylang_internals.compiler.builder import FunctionBuilder, OpWithEffects
 from guppylang_internals.std._internal.compiler.array import (
@@ -36,7 +38,18 @@ if TYPE_CHECKING:
 #: Python value types accepted as entrypoint arguments.
 #: Sequences (lists, tuples, numpy arrays, etc.) are accepted for array arguments
 #: and converted to ``list`` before being passed to the selene argument provider.
-ArgValue = int | float | bool | Sequence[int] | Sequence[float] | Sequence[bool]
+ArgValue = (
+    int
+    | float
+    | bool
+    | np.integer[Any]
+    | np.floating[Any]
+    | np.bool_
+    | Sequence[int | np.integer[Any]]
+    | Sequence[float | np.floating[Any]]
+    | Sequence[bool | np.bool_]
+    | npt.NDArray[np.integer[Any] | np.floating[Any] | np.bool_]
+)
 
 
 @dataclass(frozen=True)
@@ -112,29 +125,43 @@ def _value_error(ty: Type, value: object) -> str | None:
     """Return ``None`` if ``value`` is a valid argument of guppy type ``ty``,
     otherwise a human-readable reason why it is not."""
     if is_bool_type(ty):
-        return None if isinstance(value, bool) else "expected a `bool`"
+        return None if isinstance(value, (bool, np.bool_)) else "expected a `bool`"
     if isinstance(ty, NumericType):
         match ty.kind:
             case NumericType.Kind.Int:
-                if isinstance(value, bool):
+                if isinstance(value, (bool, np.bool_)):
                     return "expected an `int`, got a `bool`"
-                return None if isinstance(value, int) else "expected an `int`"
+                return (
+                    None
+                    if isinstance(value, (int, np.integer))
+                    else "expected an `int`"
+                )
             case NumericType.Kind.Float:
-                if isinstance(value, bool):
+                if isinstance(value, (bool, np.bool_)):
                     return "expected a `float`, got a `bool`"
-                return None if isinstance(value, (int, float)) else "expected a `float`"
+                return (
+                    None
+                    if isinstance(value, (int, float, np.integer, np.floating))
+                    else "expected a `float`"
+                )
     if is_array_type(ty):
         elem = get_element_type(ty)
         n = _array_length(ty)
         # str and bytes are Sequence subtypes in Python's ABC but are not valid
         # array arguments; exclude them so they fall through to the error below.
-        if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
+        if isinstance(value, np.ndarray):
+            if value.ndim != 1:
+                return f"expected a 1-D array of length {n}, got a {value.ndim}-D array"
+            items: Sequence[object] = value.tolist()
+        elif isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
+            items = value
+        else:
             return f"expected an array of length {n}"
         # TODO: selene's ArgProvider currently rejects empty lists; this restriction
         # is expected to be lifted in https://github.com/Quantinuum/selene/pull/187.
-        if n is not None and len(value) != n:
-            return f"expected an array of length {n}, got {len(value)}"
-        for i, item in enumerate(value):
+        if n is not None and len(items) != n:
+            return f"expected an array of length {n}, got {len(items)}"
+        for i, item in enumerate(items):
             reason = _value_error(elem, item)
             if reason is not None:
                 return f"array element {i}: {reason}"

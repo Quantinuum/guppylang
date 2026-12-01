@@ -8,6 +8,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Literal, Self, cast
 
+import numpy as np
 from hugr.qsystem.result import QsysShot
 from selene_argreader_plugin import ArgProvider
 from selene_sim.backends.bundled_error_models import IdealErrorModel
@@ -41,18 +42,31 @@ if TYPE_CHECKING:
     from ._args import EntrypointArgSpec
 
 
-def _to_provider_args(args: Mapping[str, ArgValue]) -> dict[str, ArgValue]:
+def _to_provider_args(
+    args: Mapping[str, ArgValue],
+) -> dict[str, int | float | bool | list[int | float | bool]]:
     """Convert a mapping of argument values to a dict suitable for ``ArgProvider``.
 
-    ``ArgProvider`` requires array arguments to be plain ``list``; this converts
-    any other sequence (tuple, numpy array, etc.) to ``list``.
+    ``ArgProvider`` requires plain Python scalars and ``list`` values; this converts
+    numpy scalars and array-like inputs (tuples, numpy arrays, etc.) accordingly.
     """
 
-    def _coerce(v: ArgValue) -> ArgValue:
-        if isinstance(v, (bool, int, float)):
-            return v
+    def _coerce_scalar(v: object) -> int | float | bool:
+        if isinstance(v, (bool, np.bool_)):
+            return bool(v)
+        if isinstance(v, (int, np.integer)):
+            return int(v)
+        if isinstance(v, (float, np.floating)):
+            return float(v)
+        raise TypeError(f"Unexpected argument value type: {type(v).__name__!r}")
+
+    def _coerce(v: ArgValue) -> int | float | bool | list[int | float | bool]:
+        if isinstance(v, np.ndarray):
+            return [_coerce_scalar(x) for x in v.tolist()]
+        if isinstance(v, (bool, np.bool_, int, np.integer, float, np.floating)):
+            return _coerce_scalar(v)
         if isinstance(v, Sequence):
-            return list(v)
+            return [_coerce_scalar(x) for x in v]
         raise TypeError(f"Unexpected argument value type: {type(v).__name__!r}")
 
     return {k: _coerce(v) for k, v in args.items()}

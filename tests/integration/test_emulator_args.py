@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import numpy as np
 import pytest
 
 from guppylang import guppy
@@ -149,3 +150,48 @@ def test_empty_array_arg() -> None:
 
     res = main.emulator(n_qubits=1).run(xs=[])
     assert res == EmulatorResult([[("done", 1)]])
+
+
+def test_numpy_array_and_scalar_args() -> None:
+    @guppy
+    def main(
+        theta: float,
+        k: int,
+        flag: bool,
+        fs: array[float, 2],
+        ks: array[int, 2],
+        bs: array[bool, 2],
+    ) -> None:
+        output("theta", theta)
+        output("k", k)
+        output("flag", flag)
+        output("f0", fs[0])
+        output("f1", fs[1])
+        output("k0", ks[0])
+        output("k1", ks[1])
+        output("b0", bs[0])
+        output("b1", bs[1])
+
+    res = main.emulator(n_qubits=1).run(
+        theta=np.float64(1.5),
+        k=np.int64(7),
+        flag=np.bool_(True),
+        fs=np.array([0.25, 0.75]),
+        ks=np.array([10, 20]),
+        bs=np.array([True, False]),
+    )
+    assert res == EmulatorResult(
+        [
+            [
+                ("theta", 1.5),
+                ("k", 7),
+                ("flag", True),
+                ("f0", 0.25),
+                ("f1", 0.75),
+                ("k0", 10),
+                ("k1", 20),
+                ("b0", True),
+                ("b1", False),
+            ]
+        ]
+    )
