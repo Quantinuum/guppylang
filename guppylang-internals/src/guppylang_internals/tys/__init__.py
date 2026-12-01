@@ -103,11 +103,6 @@ def extract_effect_types(
 ) -> Iterable[EffectType]:
     for e in effects:
         if isinstance(e, Effect):
-            etys = e.value if isinstance(e.value, Iterable) else [e.value]
+            yield from (e.value if isinstance(e.value, Iterable) else [e.value])
         else:
-            etys = [e]
-        for et in etys:
-            if isinstance(et, StronglyOrdered):
-                # Strong allows weak effects too
-                yield WeaklyOrdered(et.base)
-            yield et
+            yield e

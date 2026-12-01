@@ -47,7 +47,9 @@ class nat:
     def __ceil__(self: nat) -> nat: ...
 
     @hugr_op(
-        int_op("idivmod_u", n_vars=2), unitary_flags=UnitaryFlags.Dagger, effects=()
+        int_op("idivmod_u"),
+        unitary_flags=UnitaryFlags.Dagger,
+        effects=[Effect.PANIC],
     )
     def __divmod__(self: nat, other: nat) -> tuple[nat, nat]: ...
 
@@ -64,7 +66,9 @@ class nat:
     @custom_function(NoopCompiler(), unitary_flags=UnitaryFlags.Dagger, effects=())
     def __floor__(self: nat) -> nat: ...
 
-    @hugr_op(int_op("idiv_u"), unitary_flags=UnitaryFlags.Dagger, effects=())
+    @hugr_op(
+        int_op("idiv_u"), unitary_flags=UnitaryFlags.Dagger, effects=[Effect.PANIC]
+    )
     def __floordiv__(self: nat, other: nat) -> nat: ...
 
     @hugr_op(int_op("ige_u"), unitary_flags=UnitaryFlags.Dagger, effects=())
@@ -88,7 +92,9 @@ class nat:
     @hugr_op(int_op("ilt_u"), unitary_flags=UnitaryFlags.Dagger, effects=())
     def __lt__(self: nat, other: nat) -> bool: ...
 
-    @hugr_op(int_op("imod_u"), unitary_flags=UnitaryFlags.Dagger, effects=())
+    @hugr_op(
+        int_op("imod_u"), unitary_flags=UnitaryFlags.Dagger, effects=[Effect.PANIC]
+    )
     def __mod__(self: nat, other: nat) -> nat: ...
 
     @hugr_op(int_op("imul"), unitary_flags=UnitaryFlags.Dagger, effects=())
@@ -447,9 +453,9 @@ def _int_divmod_signed(dividend: int, divisor: int) -> tuple[int, int]:
     return quotient, remainder * (1 - 2 * divisor_sign)
 
 
-@hugr_op(int_op("idivmod_u"), unitary_flags=UnitaryFlags.Dagger, effects=())
+@hugr_op(int_op("idivmod_u"), unitary_flags=UnitaryFlags.Dagger, effects=[Effect.PANIC])
 def _int_divmod_unsigned(dividend: int, divisor: int) -> tuple[int, int]:
-    """Raw operation: both arguments' bit patterns are interpreted as unsigned."""
+    """Raw unsigned division and remainder. Panics if the divisor is zero."""
 
 
 @extend_type(float_type_def)

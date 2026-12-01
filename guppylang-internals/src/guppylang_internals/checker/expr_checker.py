@@ -92,6 +92,7 @@ from guppylang_internals.checker.errors.type_errors import (
     TypeApplyNotGenericError,
     TypeInferenceError,
     TypeMismatchError,
+    TypeParamBoundErrorNote,
     UnaryOperatorNotDefinedError,
     WrongNumberOfArgsError,
 )
@@ -566,6 +567,11 @@ class ExprChecker(AstVisitor[tuple[ast.expr, Subst]]):
             ), subst
 
         elif callee := ENGINE.get_instance_func(func_ty, "__call__"):
+            if not callee.is_static:
+                # Check user-written arguments before adding the implicit instance.
+                check_num_args(
+                    len(callee.ty.inputs) - 1, len(node.args), node, callee.ty
+                )
             args = node.args if callee.is_static else [node.func, *node.args]
             return callee.check_call(args, ty, node, self.ctx)
         else:
@@ -574,12 +580,16 @@ class ExprChecker(AstVisitor[tuple[ast.expr, Subst]]):
     def visit_ComptimeExpr(
         self, node: ComptimeExpr, ty: Type
     ) -> tuple[ast.expr, Subst]:
+        """Check a reified Python value using type hints, then implicit coercions."""
         python_val = eval_comptime_expr(node, self.ctx)
         actval = python_value_to_guppy(python_val, node.value, ty)
         if actval is None:
             raise GuppyError(UnsupportedPythonValueError(node.value, type(python_val)))
         act, val = actval
         if (result := self._check_python_value(val, act, node.value, ty)) is None:
+            expr = with_type(act, with_loc(node, ast.Constant(value=val)))
+            if coerced := try_coerce_to(act, ty, expr, self.ctx):
+                return coerced, {}
             self._fail(ty, act, node)
         expr, subst = result
         return with_loc(node, expr), subst
@@ -1356,6 +1366,9 @@ class ExprSynthesizer(AstVisitor[tuple[ast.expr, Type]]):
             ), return_ty
 
         elif f := ENGINE.get_instance_func(ty, "__call__"):
+            if not f.is_static:
+                # Check user-written arguments before adding the implicit instance.
+                check_num_args(len(f.ty.inputs) - 1, len(node.args), node, f.ty)
             args = node.args if f.is_static else [node.func, *node.args]
             return f.synthesize_call(args, node, self.ctx)
         else:
@@ -1661,6 +1674,7 @@ def check_num_args(
 def type_check_args(
     inputs: list[ast.expr],
     func_ty: FunctionType,
+    quantified_func_ty: FunctionType,
     subst: Subst,
     free_var_mapping: Mapping[ExistentialVar, Parameter],
     ctx: Context,
@@ -1687,7 +1701,29 @@ def type_check_args(
                 arg = s[var].to_arg()
                 match param, arg:
                     case TypeParam(), TypeArg() as arg:
-                        check_arg, check_subst = param.check_arg(arg, a)
+                        try:
+                            check_arg, check_subst = param.check_arg(arg, a)
+                        except GuppyTypeError as err:
+                            unsatisfied_bound = (
+                                "copyable"
+                                if param.must_be_copyable and not arg.ty.copyable
+                                else (
+                                    "droppable"
+                                    if param.must_be_droppable and not arg.ty.droppable
+                                    else None
+                                )
+                            )
+                            if unsatisfied_bound is not None:
+                                err.error.add_sub_diagnostic(
+                                    TypeParamBoundErrorNote(
+                                        None,
+                                        param,
+                                        quantified_func_ty,
+                                        arg.ty,
+                                        unsatisfied_bound,
+                                    )
+                                )
+                            raise
                         subst |= check_subst
                         subst[var] = check_arg.ty
                     case ConstParam(), ConstArg() as arg:
@@ -1855,7 +1891,9 @@ def synthesize_call(
         elif isinstance(var, ExistentialConstVar):
             inst_tele[ix] = ConstArg(var)
 
-    args, subst = type_check_args(args, unquantified, {}, var_mapping, ctx, node)
+    args, subst = type_check_args(
+        args, unquantified, func_ty, {}, var_mapping, ctx, node
+    )
 
     # Success implies that the substitution is closed
     assert all(not t.unsolved_vars for t in subst.values())
@@ -1946,7 +1984,9 @@ def check_call(
         elif isinstance(var, ExistentialConstVar):
             inst_tele[ix] = ConstArg(var)
     # Try to infer more by checking against the arguments
-    inputs, subst = type_check_args(inputs, unquantified, subst, var_mapping, ctx, node)
+    inputs, subst = type_check_args(
+        inputs, unquantified, func_ty, subst, var_mapping, ctx, node
+    )
 
     # Also make sure we found an instantiation for all free vars in the type we're
     # checking against
@@ -2127,6 +2167,7 @@ def check_generator(
         ctx.generic_param_inst,
         current_caller=ctx.current_caller,
         modifier_ctx=ctx.modifier_ctx,
+        quantum_scope=ctx.quantum_scope,
     )
     expr_sth, stmt_chk = ExprSynthesizer(inner_ctx), StmtChecker(inner_ctx)
     gen.iter, iter_ty = expr_sth.visit(gen.iter)
@@ -2223,11 +2264,12 @@ def python_value_to_guppy(
             hints = (
                 type_hint.element_types
                 if isinstance(type_hint, TupleType)
+                and len(elts) == len(type_hint.element_types)
                 else len(elts) * [None]
             )
             tys: list[Type] = []
             vals: list[Any] = []
-            for elt, hint in zip(elts, hints, strict=False):
+            for elt, hint in zip(elts, hints, strict=True):
                 tyval = python_value_to_guppy(elt, node, hint)
                 if tyval is None:
                     err = UnsupportedPythonValueError(node, type(elt))

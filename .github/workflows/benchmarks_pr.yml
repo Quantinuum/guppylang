@@ -45,11 +45,12 @@ jobs:
         uses: extractions/setup-just@v4
 
       - name: Run bencher benchmarks
+        id: bencher
         run: |
           just bench-compare \
               --token '${{ secrets.BENCHER_API_TOKEN }}' \
               --branch "$GITHUB_HEAD_REF" \
-              --start-point "main" \
+              --start-point "$GITHUB_BASE_REF" \
               --start-point-clone-thresholds \
               --start-point-reset \
               --start-point-max-versions 1 \
@@ -58,6 +59,7 @@ jobs:
 
       - name: Run codspeed benchmarks
         uses: CodSpeedHQ/action@v5
+        if: ${{ success() || (failure() && steps.bencher.conclusion == 'failure') }}
         with:
           mode: simulation
           run: uv run pytest tests/ --codspeed -k "not executable" -p no:nb_regression -v --durations=0
