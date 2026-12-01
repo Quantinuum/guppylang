@@ -152,7 +152,7 @@ def check_cfg(
     dom_edge_sources: dict[BB, set[str]] = {}
     for bb in cfg.bbs:
         for v, src in cfg.ass_before.get(bb, {}).items():
-            if src is not None:
+            if isinstance(src, BB):
                 dom_edge_sources.setdefault(src, set()).add(v)
 
     # We start by compiling the entry BB

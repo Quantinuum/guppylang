@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 from collections.abc import Hashable, Iterable
+from enum import Enum
 
 from guppylang_internals.cfg.bb import BB, VariableStats
 
@@ -146,8 +147,32 @@ class LivenessAnalysis[VId: Hashable](BackwardAnalysis[LivenessDomain[VId]]):
         }
 
 
+class DefAssignmentSource(Enum):
+    """The source from which a variable is definitely assigned, if not resolved to
+    a single basic block."""
+
+    """Bottom of lattice - no known source - used to bootstrap the analysis and still
+    allow reaching the greatest fixed point: joins with any X to give X"""
+    NONE = "None"
+
+    """Top of lattice; multiple sources - joins with anything to give MULTIPLE"""
+    MULTIPLE = "Multiple"
+
+
+def join_def_ass(
+    bb1: BB | DefAssignmentSource, bb2: BB | DefAssignmentSource
+) -> BB | DefAssignmentSource:
+    if bb1 == DefAssignmentSource.NONE:
+        return bb2
+    if bb2 == DefAssignmentSource.NONE:
+        return bb1
+    if bb1 == bb2:
+        return bb1
+    return DefAssignmentSource.MULTIPLE
+
+
 # Set of variables that are definitely assigned at the start of a BB
-type DefAssignmentDomain[VId: Hashable] = dict[VId, BB | None]
+type DefAssignmentDomain[VId: Hashable] = dict[VId, BB | DefAssignmentSource]
 
 # Set of variables that are assigned on (at least) some paths to a BB. Definitely
 # assigned variables are a subset of this
@@ -207,7 +232,7 @@ class AssignmentAnalysis[VId: Hashable](ForwardAnalysis[AssignmentDomain[VId]]):
         # and use it as the value here.
         return (
             {
-                **dict.fromkeys(self.all_vars),
+                **dict.fromkeys(self.all_vars, DefAssignmentSource.NONE),
                 **dict.fromkeys(self.ass_before_entry, self.entry),
             },
             self.maybe_ass_before_entry,
@@ -232,8 +257,8 @@ class AssignmentAnalysis[VId: Hashable](ForwardAnalysis[AssignmentDomain[VId]]):
             for k in [v for v in def_ass if v not in d]:
                 del def_ass[k]
             for v, bb in d.items():
-                if v in def_ass and def_ass[v] != bb:
-                    def_ass[v] = None  # Replace values with `None` where different
+                if bb2 := def_ass.get(v):
+                    def_ass[v] = join_def_ass(bb, bb2)
         return def_ass, maybe_ass
 
     def apply_bb(
