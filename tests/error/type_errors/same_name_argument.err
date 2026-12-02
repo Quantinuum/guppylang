@@ -1,0 +1,10 @@
+Error: Type mismatch (at $FILE:13:12)
+   | 
+11 | @guppy
+12 | def main(value: same_name_b.MyType) -> None:
+13 |     consume(value)
+   |             ^^^^^ Expected argument of type
+   |                   `tests.error.type_errors.modules.same_name_a.MyType`, got
+   |                   `tests.error.type_errors.modules.same_name_b.MyType`
+
+Guppy compilation failed due to 1 previous error

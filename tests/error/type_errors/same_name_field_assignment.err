@@ -1,0 +1,11 @@
+Error: Type mismatch (at $FILE:13:11)
+   | 
+11 | @guppy
+12 | def main(holder: Holder, value: same_name_b.MyType) -> None:
+13 |     holder.value = value
+   |            ^^^^^ Cannot assign expression of type
+   |                  `tests.error.type_errors.modules.same_name_b.MyType` to
+   |                  field `value` of type
+   |                  `tests.error.type_errors.modules.same_name_a.MyType`
+
+Guppy compilation failed due to 1 previous error
