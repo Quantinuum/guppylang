@@ -207,6 +207,7 @@ class DuplicateLinkNameError(Fatal):
     message: ClassVar[str] = "Link name `{name}` is used multiple times."
     name: str
 
+    @dataclass(frozen=True)
     class Suggestion(Help):
         message: ClassVar[str] = (
             "Choose a different name in `@link_name` so that each function has a "

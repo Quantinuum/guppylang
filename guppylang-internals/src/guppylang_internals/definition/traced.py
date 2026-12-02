@@ -100,7 +100,6 @@ class TracedFunctionDef(CallableDef, CheckableGenericDef):
     link_name: str
 
     preserve_link_name: bool = field(default=False, kw_only=True)
-
     unitary_flags: UnitaryFlags = field(default=UnitaryFlags.NoFlags, kw_only=True)
     metadata: FunctionMetadata | None = field(default=None, kw_only=True)
 
