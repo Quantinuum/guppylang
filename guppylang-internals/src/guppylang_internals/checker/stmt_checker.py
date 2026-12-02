@@ -34,6 +34,7 @@ from guppylang_internals.checker.core import (
     Variable,
 )
 from guppylang_internals.checker.errors.generic import UnsupportedError
+from guppylang_internals.checker.errors.linearity import PlaceNotUsedError
 from guppylang_internals.checker.errors.type_errors import (
     AssignFieldTypeMismatchError,
     AssignNonPlaceHelp,
@@ -57,7 +58,7 @@ from guppylang_internals.checker.expr_checker import (
     try_coerce_to,
 )
 from guppylang_internals.checker.modifier import ModifierContext
-from guppylang_internals.diagnostic import Error, Help
+from guppylang_internals.diagnostic import Help
 from guppylang_internals.engine import ENGINE
 from guppylang_internals.error import (
     GuppyError,
@@ -228,11 +229,6 @@ class StmtChecker(AstVisitor[BBStatement]):
                 AssignSubscriptTypeMismatchError(to_span(lhs), rhs_ty, element_ty)
             )
 
-        if not element_ty.copyable:
-            err = ArrayElementLeakedError(to_span(lhs), element_ty)
-            err.add_sub_diagnostic(ArrayElementLeakedError.Fix(None))
-            raise GuppyTypeError(err)
-
         # As with field assignment, only allow place assignments for now.
         if not isinstance(value, PlaceNode):
             raise GuppyError(
@@ -243,6 +239,11 @@ class StmtChecker(AstVisitor[BBStatement]):
         item_expr, item_ty = self._synth_expr(lhs.slice)
         item = Variable(next(tmp_vars), item_ty, item_expr)
         place = SubscriptAccess(value.place, item, rhs_ty, item_expr)
+
+        if not element_ty.copyable:
+            err = PlaceNotUsedError(lhs, place)
+            err.add_sub_diagnostic(ArrayPutFix(None))
+            raise GuppyTypeError(err)
 
         # Calling `check_place_assignable` makes sure that `__setitem__` is implemented
         place = check_place_assignable(place, self.ctx, lhs, "assignable")
@@ -534,18 +535,10 @@ class StmtChecker(AstVisitor[BBStatement]):
 
 
 @dataclass(frozen=True)
-class ArrayElementLeakedError(Error):
-    title: ClassVar[str] = "Drop violation"
-    span_label: ClassVar[str] = (
-        "Existing array element of type `{elem_ty}` may be leaked"
+class ArrayPutFix(Help):
+    message: ClassVar[str] = (
+        "Use `put` to fail (panic) at runtime if the slot is already occupied"
     )
-    elem_ty: Type
-
-    @dataclass(frozen=True)
-    class Fix(Help):
-        message: ClassVar[str] = (
-            "Use `put` to fail (panic) at runtime if the slot is already occupied"
-        )
 
 
 def all_equal[T](xs: Iterable[T]) -> bool:

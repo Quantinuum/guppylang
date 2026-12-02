@@ -3,7 +3,8 @@ Error: Drop violation (at $FILE:9:4)
 7 | def main() -> array[qubit, 10]:
 8 |     qs = array(qubit() for _ in range(10))
 9 |     qs[0] = qubit()  # Leaks the old qubit at index 0
-  |     ^^^^^ Existing array element of type `qubit` may be leaked
+  |     ^^^^^ Subscript `qs[...]` with non-droppable type `qubit` is
+  |           leaked
 
 Help: Use `put` to fail (panic) at runtime if the slot is already occupied
 
