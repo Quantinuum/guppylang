@@ -42,11 +42,11 @@ guppylang = { workspace = true }
 guppylang-internals = { workspace = true }
 miette-py = { workspace = true }
 # CFG shared outputs must survive the Python model round trip (HUGR #3300).
-hugr = { git = "https://github.com/Quantinuum/hugr", subdirectory = "hugr-py", rev = "924113b5df3279f65a6064ad94788e541618cc3d" }
+hugr = { git = "https://github.com/Quantinuum/hugr", subdirectory = "hugr-py", rev = "8eee5beada5b2bd4d662c825629360963b2695e1" }
 # Keep the Cell definitions, type replacement, and QIS lowering on the same revision.
-tket-exts = { git = "https://github.com/Quantinuum/tket2", subdirectory = "tket/tket-exts", rev = "a3dda6104512ee55c30d4aea4557326cc2244ff0" }
-tket = { git = "https://github.com/Quantinuum/tket2", subdirectory = "tket/tket-py", rev = "a3dda6104512ee55c30d4aea4557326cc2244ff0" }
-selene-hugr-qis-compiler = { git = "https://github.com/Quantinuum/tket2", subdirectory = "tket/qis-compiler", rev = "a3dda6104512ee55c30d4aea4557326cc2244ff0" }
+tket-exts = { git = "https://github.com/Quantinuum/tket2", subdirectory = "tket/tket-exts", rev = "586bfff9c1e3a1195cb93ad99390e277078d7fa7" }
+tket = { git = "https://github.com/Quantinuum/tket2", subdirectory = "tket/tket-py", rev = "586bfff9c1e3a1195cb93ad99390e277078d7fa7" }
+selene-hugr-qis-compiler = { git = "https://github.com/Quantinuum/tket2", subdirectory = "tket/qis-compiler", rev = "586bfff9c1e3a1195cb93ad99390e277078d7fa7" }
 # Uncomment these to test the latest dependency version during development
 # hugr = { git = "https://github.com/quantinuum/hugr", subdirectory = "hugr-py", rev = "a4da8ef" }
 # tket = { git = "https://github.com/quantinuum/tket2", subdirectory = "tket-py", rev = "cdb47dd" }
