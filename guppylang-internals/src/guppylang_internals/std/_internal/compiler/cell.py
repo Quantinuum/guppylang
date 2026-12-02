@@ -10,7 +10,6 @@ from guppylang_internals.compiler.expr_compiler import unpack_wire
 from guppylang_internals.definition.custom import CustomInoutCallCompiler
 from guppylang_internals.definition.value import CallReturnWires
 from guppylang_internals.error import InternalGuppyError
-from guppylang_internals.std._internal.compiler.tket_exts import CELL_EXTENSION
 from guppylang_internals.tys.arg import Argument, TypeArg
 from guppylang_internals.tys.common import ToHugrContext
 
@@ -40,30 +39,27 @@ class CellCompiler(CustomInoutCallCompiler):
             (element,) = handle.args
             assert isinstance(element, ht.TypeTypeArg)
             payload = element.ty
-        type_args: list[ht.TypeArg] = [ht.TypeTypeArg(payload)]
         match self.name:
-            case "New" | "Free":
-                output = list(self.ty.output)
-            case "Read" | "Swap":
-                output = [self.ty.input[0], payload]
+            case "New":
+                op = cell.new(payload)
+            case "Free":
+                op = cell.free(payload)
+            case "Read":
+                op = cell.read(payload)
+            case "Swap":
+                op = cell.swap(payload)
             case "Dup":
-                output = [self.ty.input[0], self.ty.input[0]]
+                op = cell.dup(payload)
             case "Eq":
-                output = [self.ty.input[0], self.ty.input[1], ht.Bool]
+                op = cell.eq(payload)
             case "Write":
-                output = [self.ty.input[0]]
+                op = cell.write(payload)
             case "Map":
                 callback = self.ty.input[1]
                 assert isinstance(callback, ht.FunctionType)
-                type_args += [
-                    ht.ListArg([ht.TypeTypeArg(t) for t in callback.input[1:]]),
-                    ht.ListArg([ht.TypeTypeArg(t) for t in callback.output[1:]]),
-                ]
-                output = [self.ty.input[0], *callback.output[1:]]
+                op = cell.map(payload, callback.input[1:], callback.output[1:])
             case _:
                 raise InternalGuppyError(f"Unknown cell operation {self.name}")
-        signature = ht.FunctionType(list(self.ty.input), output)
-        op = CELL_EXTENSION.get_op(self.name).instantiate(type_args, signature)
         outputs: list[Wire] = list(
             self.builder.add_op((op, self.func.call_effects), *args)
         )
