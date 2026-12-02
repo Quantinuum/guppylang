@@ -11,9 +11,9 @@ annotated.
 import ast
 import functools
 from collections.abc import Iterable, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from itertools import takewhile
-from typing import cast
+from typing import ClassVar, cast
 
 from guppylang_internals.ast_util import (
     AstVisitor,
@@ -34,6 +34,7 @@ from guppylang_internals.checker.core import (
     Variable,
 )
 from guppylang_internals.checker.errors.generic import UnsupportedError
+from guppylang_internals.checker.errors.linearity import PlaceNotUsedError
 from guppylang_internals.checker.errors.type_errors import (
     AssignFieldTypeMismatchError,
     AssignNonPlaceHelp,
@@ -57,6 +58,7 @@ from guppylang_internals.checker.expr_checker import (
     try_coerce_to,
 )
 from guppylang_internals.checker.modifier import ModifierContext
+from guppylang_internals.diagnostic import Help
 from guppylang_internals.engine import ENGINE
 from guppylang_internals.error import (
     GuppyError,
@@ -237,6 +239,13 @@ class StmtChecker(AstVisitor[BBStatement]):
         item_expr, item_ty = self._synth_expr(lhs.slice)
         item = Variable(next(tmp_vars), item_ty, item_expr)
         place = SubscriptAccess(value.place, item, rhs_ty, item_expr)
+
+        if not element_ty.copyable or not element_ty.droppable:
+            # Note that we could support elements that are not copyable (i.e. affine)
+            # by extending compiler https://github.com/Quantinuum/guppylang/issues/2638.
+            err = PlaceNotUsedError(lhs, place)
+            err.add_sub_diagnostic(ArrayPutFix(None))
+            raise GuppyTypeError(err)
 
         # Calling `check_place_assignable` makes sure that `__setitem__` is implemented
         place = check_place_assignable(place, self.ctx, lhs, "assignable")
@@ -525,6 +534,13 @@ class StmtChecker(AstVisitor[BBStatement]):
 
     def visit_Continue(self, node: ast.Continue) -> None:
         raise InternalGuppyError("Control-flow statement should not be present here.")
+
+
+@dataclass(frozen=True)
+class ArrayPutFix(Help):
+    message: ClassVar[str] = (
+        "Use `put` to fail (panic) at runtime if the slot is already occupied"
+    )
 
 
 def all_equal[T](xs: Iterable[T]) -> bool:
