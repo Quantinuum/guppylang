@@ -380,6 +380,32 @@ class GuppyObject(DunderMixin):
         )
         raise GuppyComptimeError(err)
 
+    # Python's own `float`/`int` protocol needs a concrete Python number, so these are
+    # hit when a dynamic value reaches stdlib functions such as `math.sqrt`, `%d`
+    # formatting, `builtins.float`, or helpers defined outside the comptime function's
+    # module (and by explicit dunder calls). Inside comptime functions, the `float` and
+    # `int` builtins are mocked to call the traced Guppy conversion instead (see
+    # `builtins_mock.py`).
+    @hide_trace
+    def __float__(self) -> Any:
+        raise GuppyComptimeError(self._dynamic_conversion_error("__float__", "float"))
+
+    @hide_trace
+    def __int__(self) -> Any:
+        raise GuppyComptimeError(self._dynamic_conversion_error("__int__", "int"))
+
+    def _dynamic_conversion_error(self, method: str, py_type: str) -> str:
+        if ENGINE.get_instance_func(self._ty, method) is None:
+            # Same error as for any other missing method (see `__getattr__`)
+            return f"Expression of type `{self._ty}` has no attribute `{method}`"
+        return (
+            f"Can't convert a dynamic Guppy value of type `{self._ty}` into a Python "
+            f"`{py_type}` since its concrete value is not known at comptime. If the "
+            "value should be known at compile time, mark the function argument with "
+            f"`@comptime` (for example `x: {self._ty} @ comptime`). Otherwise, use "
+            "Guppy functions to work with the value."
+        )
+
     @hide_trace
     @capture_guppy_errors()
     def __call__(self, *args: Any) -> Any:

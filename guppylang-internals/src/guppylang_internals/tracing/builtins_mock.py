@@ -1,9 +1,10 @@
 """Mocks for a number of builtin functions to be used during tracing.
 
-For example, the builtin `int(x)` function tries calling `x.__int__()` and raises a
-`TypeError` if this call doesn't return an `int`. During tracing however, we also want
-to allow `int(x)` if `x` is an abstract `GuppyObject`. To allow this, we need to mock
-the builtins to avoid raising the `TypeError` in that case.
+For example, the builtin `int(x)` function calls `x.__int__()` and requires it to return
+an actual `int`, which an abstract `GuppyObject` can't provide (its `__int__` raises an
+error explaining that the value is dynamic). During tracing however, we also want to
+allow `int(x)` if `x` is an abstract `GuppyObject`. To allow this, the mocked builtins
+call the traced Guppy conversion directly.
 """
 
 import builtins
@@ -49,14 +50,14 @@ def _mock_meta(cls: type) -> type:
 class float(builtins.float, metaclass=_mock_meta(builtins.float)):  # type: ignore[metaclass]
     def __new__(cls, x: Any = 0.0, /) -> Any:
         if isinstance(x, GuppyObject):
-            return x.__float__()
+            return x._get_method("__float__")()
         return builtins.float(x)
 
 
 class int(builtins.int, metaclass=_mock_meta(builtins.int)):  # type: ignore[metaclass]
     def __new__(cls, x: Any = 0, /, *args: Any, **kwargs: Any) -> Any:
         if isinstance(x, GuppyObject):
-            return x.__int__(*args, **kwargs)
+            return x._get_method("__int__")(*args, **kwargs)
         return builtins.int(x, *args, **kwargs)
 
 
