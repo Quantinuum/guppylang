@@ -68,3 +68,22 @@ def test_compilation_rejects_call_info_mutation(monkeypatch):
     monkeypatch.setattr(CompilerContext, "iterate_worklist", mutate_after_lowering)
     with pytest.raises(CompilationStageError, match="update call information"):
         ENGINE.compile([root.id])
+
+
+def test_comptime_use_after_compile():
+    """Definitions used from Python after a compilation must still get the regular
+    comptime error, see https://github.com/Quantinuum/guppylang/issues/2636."""
+    from guppylang_internals.error import GuppyComptimeError
+
+    @guppy
+    def intermediate() -> None:
+        pass
+
+    intermediate.compile()
+
+    @guppy.enum
+    class MyEnum:
+        VariantA = {"x": int}  # noqa: RUF012
+
+    with pytest.raises(GuppyComptimeError, match="may only be called in a Guppy"):
+        MyEnum.VariantA(1)

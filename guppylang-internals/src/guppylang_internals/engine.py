@@ -431,6 +431,12 @@ class CompilationEngine:
         self.assert_stage(CompilationStage.CHECK, "update call information")
         self.call_info.func_effects.setdefault(func, set()).update(effects)
 
+    def _invalidate_analysis(self) -> None:
+        """Drops the analysis of the last `check()` before checking more definitions
+        outside of `check()`, e.g. when they are used from Python. The analysis would
+        be stale anyway, and `check()` recomputes it before compilation."""
+        self.analyzed_graph = None
+
     def assert_stage(self, stage: CompilationStage, context: str) -> None:
         if self._stage != stage:
             raise CompilationStageError(
@@ -459,6 +465,7 @@ class CompilationEngine:
             return self.parsed[id]
 
         if self._stage == CompilationStage.NONE:
+            self._invalidate_analysis()
             with self._in_stage(CompilationStage.CHECK):
                 return self.get_parsed(id)
 
@@ -523,6 +530,7 @@ class CompilationEngine:
             return self.checked[id, mono_args]
 
         if self._stage == CompilationStage.NONE:
+            self._invalidate_analysis()
             with self._in_stage(CompilationStage.CHECK):
                 return self.get_checked(id, mono_args)
 
