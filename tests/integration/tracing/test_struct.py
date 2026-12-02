@@ -120,7 +120,7 @@ def test_load_constructor(validate):
     validate(test.compile_function())
 
 
-def test_dunder_subscript(run_int_fn):
+def test_subscript_access_comptime(run_int_fn):
     @guppy.struct
     class S:
         x: int

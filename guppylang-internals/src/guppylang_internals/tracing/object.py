@@ -480,6 +480,21 @@ class GuppyStructObject(DunderMixin):
         return lambda *xs: TracingDefMixin(func)(self, *xs)
 
     @hide_trace
+    def __setattr__(self, key: str, value: Any) -> None:
+        if key in self._field_values:
+            if self._frozen:
+                err = (
+                    f"Object of struct type `{self._ty}` is an owned function "
+                    "argument. "
+                    "Therefore, this mutation won't be visible to the caller."
+                )
+                raise GuppyComptimeError(err)
+            self._field_values[key] = value
+        else:
+            err = f"Expression of struct type `{self._ty}` has no attribute `{key}`"
+            raise AttributeError(err)
+
+    @hide_trace
     def __getitem__(self, item: Any) -> Any:
         func = ENGINE.get_instance_func(self._ty, "__getitem__")
         if func is None:
@@ -497,21 +512,6 @@ class GuppyStructObject(DunderMixin):
                 "assignment"
             )
         TracingDefMixin(func)(self, item, value)
-
-    @hide_trace
-    def __setattr__(self, key: str, value: Any) -> None:
-        if key in self._field_values:
-            if self._frozen:
-                err = (
-                    f"Object of struct type `{self._ty}` is an owned function "
-                    "argument. "
-                    "Therefore, this mutation won't be visible to the caller."
-                )
-                raise GuppyComptimeError(err)
-            self._field_values[key] = value
-        else:
-            err = f"Expression of struct type `{self._ty}` has no attribute `{key}`"
-            raise AttributeError(err)
 
     @hide_trace
     def __iter__(self) -> Any:
