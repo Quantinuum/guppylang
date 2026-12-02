@@ -409,9 +409,11 @@ class CustomCallChecker(ABC):
 
         See https://github.com/Quantinuum/guppylang/issues/1735.
         """
+        outer_state = (self.ctx, self.node, self.func) if self._depth > 0 else None
         self.ctx = ctx
         self.node = node
         self.func = func
+        self._depth += 1
         try:
             yield self
         finally:
@@ -422,6 +424,9 @@ class CustomCallChecker(ABC):
                 del self.ctx
                 del self.node
                 del self.func
+            else:
+                assert outer_state is not None
+                self.ctx, self.node, self.func = outer_state
 
     def check(self, args: list[ast.expr], ty: Type) -> tuple[ast.expr, Subst]:
         """Checks the return value against a given type.
@@ -499,6 +504,15 @@ class CustomInoutCallCompiler(ABC):
 
         See https://github.com/Quantinuum/guppylang/issues/1735.
         """
+        outer_state = (
+            (self.type_args, self.dfg, self.ctx, self.node, self.ty, self.func)
+            if self._depth > 0
+            else None
+        )
+        nested_builder = dfg.builder if self._depth > 0 else None
+        previous_ast_node = (
+            nested_builder.current_ast_node if nested_builder is not None else None
+        )
         self.type_args = type_args
         self.dfg = dfg
         self.ctx = ctx
@@ -524,6 +538,18 @@ class CustomInoutCallCompiler(ABC):
                 del self.node
                 del self.ty
                 del self.func
+            else:
+                assert outer_state is not None
+                assert nested_builder is not None
+                (
+                    self.type_args,
+                    self.dfg,
+                    self.ctx,
+                    self.node,
+                    self.ty,
+                    self.func,
+                ) = outer_state
+                nested_builder.current_ast_node = previous_ast_node
 
     @abstractmethod
     def compile_with_inouts(self, args: list[Wire]) -> CallReturnWires:

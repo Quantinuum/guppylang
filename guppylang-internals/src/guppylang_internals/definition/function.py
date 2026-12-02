@@ -73,15 +73,22 @@ from guppylang_internals.tys.ty import (
 )
 
 if TYPE_CHECKING:
-    from guppylang_internals.definition.declaration import RawFunctionDecl
+    from guppylang_internals.definition.declaration import (
+        RawFunctionDecl,
+        RawRequiredFunction,
+    )
     from guppylang_internals.definition.traced import RawTracedFunctionDef
     from guppylang_internals.tys.param import Parameter
 
 PyFunc = Callable[..., Any]
 
+type RawDef = (
+    "RawFunctionDef | RawFunctionDecl | RawRequiredFunction | RawTracedFunctionDef"
+)
+
 
 def default_func_link_name(
-    raw_def: "RawFunctionDef | RawFunctionDecl | RawTracedFunctionDef",
+    raw_def: RawDef,
 ) -> str:
     if (parent_ty_id := DEF_STORE.type_member_parents.get(raw_def.id)) is not None:
         parent = ENGINE.get_parsed(parent_ty_id)
@@ -459,7 +466,8 @@ def compile_call(
 def parse_py_func(f: PyFunc, sources: SourceMap) -> tuple[ast.FunctionDef, str | None]:
     source_lines, line_offset = inspect.getsourcelines(f)
     source, func_ast, line_offset = parse_source(source_lines, line_offset)
-    file = inspect.getsourcefile(f)
+    # Match the unwrapping already performed by inspect.getsourcelines.
+    file = inspect.getsourcefile(inspect.unwrap(f))
     if file is None:
         raise GuppyError(UnknownSourceError(None, f))
     sources.add_file(file)
