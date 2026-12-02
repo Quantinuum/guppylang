@@ -4,11 +4,10 @@ Configuring and executing emulator instances for guppy programs.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Literal, Self, cast
 
-import numpy as np
 from hugr.qsystem.result import QsysShot
 from selene_argreader_plugin import ArgProvider
 from selene_sim.backends.bundled_error_models import IdealErrorModel
@@ -28,7 +27,7 @@ from .result import EmulatorResult
 
 if TYPE_CHECKING:
     import datetime
-    from collections.abc import Iterator, Mapping
+    from collections.abc import Iterator, Mapping, Sequence
     from pathlib import Path
 
     from hugr.qsystem.result import TaggedResult
@@ -40,36 +39,6 @@ if TYPE_CHECKING:
     from selene_sim.instance import SeleneInstance
 
     from ._args import EntrypointArgSpec
-
-
-def _to_provider_args(
-    args: Mapping[str, ArgValue],
-) -> dict[str, int | float | bool | list[int | float | bool]]:
-    """Convert a mapping of argument values to a dict suitable for ``ArgProvider``.
-
-    ``ArgProvider`` requires plain Python scalars and ``list`` values; this converts
-    numpy scalars and array-like inputs (tuples, numpy arrays, etc.) accordingly.
-    """
-
-    def _coerce_scalar(v: object) -> int | float | bool:
-        if isinstance(v, (bool, np.bool_)):
-            return bool(v)
-        if isinstance(v, (int, np.integer)):
-            return int(v)
-        if isinstance(v, (float, np.floating)):
-            return float(v)
-        raise TypeError(f"Unexpected argument value type: {type(v).__name__!r}")
-
-    def _coerce(v: ArgValue) -> int | float | bool | list[int | float | bool]:
-        if isinstance(v, np.ndarray):
-            return [_coerce_scalar(x) for x in v.tolist()]
-        if isinstance(v, (bool, np.bool_, int, np.integer, float, np.floating)):
-            return _coerce_scalar(v)
-        if isinstance(v, Sequence):
-            return [_coerce_scalar(x) for x in v]
-        raise TypeError(f"Unexpected argument value type: {type(v).__name__!r}")
-
-    return {k: _coerce(v) for k, v in args.items()}
 
 
 @dataclass(frozen=True)
@@ -309,8 +278,8 @@ class EmulatorInstance:
 
         If the entrypoint takes runtime arguments, their values must be passed as
         keyword arguments. Only ``bool``, signed ``int``, ``float``, and arrays of
-        those types are supported. The same values are used for every shot. For
-        example::
+        those types are supported. NumPy scalars and one-dimensional NumPy arrays
+        are accepted. The same values are used for every shot. For example::
 
             main.emulator(n_qubits=2).run(theta=1.5, n=3)
 
@@ -324,9 +293,9 @@ class EmulatorInstance:
                 )
             return self._run_and_collect_results()
 
-        validate_record(self._arg_specs, args)
+        provider_args = validate_record(self._arg_specs, args)
         provider = ArgProvider()
-        provider.set_constant_args(**_to_provider_args(args))
+        provider.set_constant_args(**provider_args)
         with provider:
             return self._run_and_collect_results()
 
@@ -334,7 +303,8 @@ class EmulatorInstance:
         """Run the emulator with a different set of runtime arguments per shot.
 
         ``args`` is a sequence with one mapping of argument values per shot, so
-        the number of shots run is ``len(args)``. For example::
+        the number of shots run is ``len(args)``. NumPy scalars and one-dimensional
+        NumPy arrays are accepted. For example::
 
             main.emulator(n_qubits=2).run_per_shot(
                 [{"theta": 1.0, "n": 10}, {"theta": 2.5, "n": 20}]
@@ -352,7 +322,7 @@ class EmulatorInstance:
                 "This entrypoint takes no runtime arguments; `run_per_shot` is not "
                 "applicable."
             )
-        validate_per_shot_args(self._arg_specs, args)
+        provider_args = validate_per_shot_args(self._arg_specs, args)
         if self.shot_offset != 0:
             raise ValueError(
                 "`run_per_shot` is not compatible with a non-zero shot offset "
@@ -368,7 +338,7 @@ class EmulatorInstance:
 
         instance = self.with_shots(len(args))
         provider = ArgProvider()
-        provider.set_variable_args([_to_provider_args(record) for record in args])
+        provider.set_variable_args(provider_args)
         with provider:
             return instance._run_and_collect_results()
 

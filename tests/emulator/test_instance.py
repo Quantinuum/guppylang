@@ -5,10 +5,9 @@ from __future__ import annotations
 import datetime
 from unittest.mock import Mock, patch
 
-import numpy as np
 import pytest
 from guppylang.emulator._args import EntrypointArgSpec, EntrypointArgValueError
-from guppylang.emulator.instance import EmulatorInstance, _to_provider_args
+from guppylang.emulator.instance import EmulatorInstance
 from guppylang.emulator.result import EmulatorResult
 from guppylang_internals.tys.ty import NumericType
 from selene_depolarizing_error_model_plugin import DepolarizingPlugin
@@ -540,35 +539,3 @@ def test_run_per_shot_rejects_when_no_args() -> None:
     instance = EmulatorInstance(_instance=Mock(), _n_qubits=1)
     with pytest.raises(EntrypointArgValueError, match="no runtime arguments"):
         instance.run_per_shot([{"theta": 1.0}])
-
-
-def test_to_provider_args_coerces_numpy() -> None:
-    coerced = _to_provider_args(
-        {
-            "f": np.float64(1.5),
-            "i": np.int64(3),
-            "b": np.bool_(True),
-            "fa": np.array([1.5, 2.5]),
-            "ia": np.array([1, 2]),
-            "ba": np.array([True, False]),
-            "fl": [np.float64(1.5), np.float64(2.5)],
-        }
-    )
-    assert type(coerced["f"]) is float
-    assert coerced["f"] == 1.5
-    assert type(coerced["i"]) is int
-    assert coerced["i"] == 3
-    assert type(coerced["b"]) is bool
-    assert coerced["b"] is True
-    assert isinstance(coerced["fa"], list)
-    assert coerced["fa"] == [1.5, 2.5]
-    assert all(type(x) is float for x in coerced["fa"])
-    assert isinstance(coerced["ia"], list)
-    assert coerced["ia"] == [1, 2]
-    assert all(type(x) is int for x in coerced["ia"])
-    assert isinstance(coerced["ba"], list)
-    assert coerced["ba"] == [True, False]
-    assert all(type(x) is bool for x in coerced["ba"])
-    assert isinstance(coerced["fl"], list)
-    assert coerced["fl"] == [1.5, 2.5]
-    assert all(type(x) is float for x in coerced["fl"])

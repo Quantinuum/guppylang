@@ -130,3 +130,15 @@ def test_validate_numpy_args() -> None:
 
     with pytest.raises(EntrypointArgValueError, match="got a `bool`"):
         validate_record(int_specs, {"xs": np.array([True, False, True])})
+
+    for dtype in ("datetime64[ns]", "timedelta64[ns]"):
+        with pytest.raises(EntrypointArgValueError, match=dtype.split("[")[0]):
+            validate_record(int_specs, {"xs": np.array([1, 2, 3], dtype=dtype)})
+
+    with pytest.raises(
+        EntrypointArgValueError, match=r"expected an `int`, got `timedelta64`"
+    ):
+        validate_record(
+            _specs(),
+            {"theta": 1.5, "k": np.timedelta64(3, "ns"), "flag": True},
+        )
