@@ -49,6 +49,15 @@ class IllegalPythonTypeArgError(Error):
     span_label: ClassVar[str] = "Python value `{obj}` is not a valid type argument"
     obj: object
 
+    @dataclass(frozen=True)
+    class UseGuppyTypeVar(Help):
+        message: ClassVar[str] = (
+            'Guppy type variables must be declared with `guppy.type_var("{name}")` '
+            '(or `guppy.nat_var("{name}")` for a natural number) instead of '
+            "`typing.TypeVar`"
+        )
+        name: str
+
 
 @dataclass(frozen=True)
 class ModuleMemberNotFoundError(Error):

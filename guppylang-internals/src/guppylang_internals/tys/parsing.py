@@ -2,7 +2,7 @@ import ast
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from types import ModuleType
-from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, TypeVar, cast
 
 from guppylang_internals.ast_util import (
     AstNode,
@@ -220,7 +220,13 @@ def check_comptime_value(v: Any, node: AstNode) -> Argument:
         nat_ty = NumericType(NumericType.Kind.Nat)
         return ConstArg(ConstValue(nat_ty, v))
     else:
-        raise GuppyError(IllegalPythonTypeArgError(node, v))
+        err = IllegalPythonTypeArgError(node, v)
+        if isinstance(v, TypeVar):
+            # Users coming from Python may try to use a regular `typing.TypeVar`
+            err.add_sub_diagnostic(
+                IllegalPythonTypeArgError.UseGuppyTypeVar(None, v.__name__)
+            )
+        raise GuppyError(err)
 
 
 def try_parse_defn(node: AstNode, ctx: TypeParsingCtx) -> Definition | None:
