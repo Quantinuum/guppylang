@@ -241,6 +241,8 @@ class StmtChecker(AstVisitor[BBStatement]):
         place = SubscriptAccess(value.place, item, rhs_ty, item_expr)
 
         if not element_ty.copyable:
+            # Note that we could support case where the elements are affine/droppable
+            # by extending compiler https://github.com/Quantinuum/guppylang/issues/2638.
             err = PlaceNotUsedError(lhs, place)
             err.add_sub_diagnostic(ArrayPutFix(None))
             raise GuppyTypeError(err)
