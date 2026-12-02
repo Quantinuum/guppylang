@@ -1,11 +1,10 @@
-Error: Drop violation (at $FILE:8:4)
+Error: Drop violation (at $FILE:9:4)
   | 
-6 | @guppy
-7 | def main() -> None:
+7 | def main() -> array[qubit, 10]:
 8 |     qs = array(qubit() for _ in range(10))
-  |     ^^ Variable `qs` with non-droppable type `array[qubit, 10]` is
-  |        leaked
+9 |     qs[0] = qubit()  # Leaks the old qubit at index 0
+  |     ^^^^^ Existing array element of type `qubit` may be leaked
 
-Help: Make sure that `qs` is consumed or returned to avoid the leak
+Help: Use `put` to fail (panic) at runtime if the slot is already occupied
 
 Guppy compilation failed due to 1 previous error

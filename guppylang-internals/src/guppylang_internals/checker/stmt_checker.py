@@ -11,9 +11,9 @@ annotated.
 import ast
 import functools
 from collections.abc import Iterable, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from itertools import takewhile
-from typing import cast
+from typing import ClassVar, cast
 
 from guppylang_internals.ast_util import (
     AstVisitor,
@@ -57,6 +57,7 @@ from guppylang_internals.checker.expr_checker import (
     try_coerce_to,
 )
 from guppylang_internals.checker.modifier import ModifierContext
+from guppylang_internals.diagnostic import Error, Help
 from guppylang_internals.engine import ENGINE
 from guppylang_internals.error import (
     GuppyError,
@@ -226,6 +227,11 @@ class StmtChecker(AstVisitor[BBStatement]):
             raise GuppyTypeError(
                 AssignSubscriptTypeMismatchError(to_span(lhs), rhs_ty, element_ty)
             )
+
+        if not element_ty.copyable:
+            err = ArrayElementLeakedError(to_span(lhs), element_ty)
+            err.add_sub_diagnostic(ArrayElementLeakedError.Fix(None))
+            raise GuppyTypeError(err)
 
         # As with field assignment, only allow place assignments for now.
         if not isinstance(value, PlaceNode):
@@ -525,6 +531,21 @@ class StmtChecker(AstVisitor[BBStatement]):
 
     def visit_Continue(self, node: ast.Continue) -> None:
         raise InternalGuppyError("Control-flow statement should not be present here.")
+
+
+@dataclass(frozen=True)
+class ArrayElementLeakedError(Error):
+    title: ClassVar[str] = "Drop violation"
+    span_label: ClassVar[str] = (
+        "Existing array element of type `{elem_ty}` may be leaked"
+    )
+    elem_ty: Type
+
+    @dataclass(frozen=True)
+    class Fix(Help):
+        message: ClassVar[str] = (
+            "Use `put` to fail (panic) at runtime if the slot is already occupied"
+        )
 
 
 def all_equal[T](xs: Iterable[T]) -> bool:
