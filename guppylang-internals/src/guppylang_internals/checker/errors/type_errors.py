@@ -118,6 +118,18 @@ class NonLinearInstantiateError(Error):
 
 
 @dataclass(frozen=True)
+class TypeParamBoundErrorNote(Note):
+    message: ClassVar[str] = (
+        "Cannot instantiate `{param.name} := {ty}` in `{func_ty}` since `{ty}` is not "
+        "implicitly {bound}"
+    )
+    param: TypeParam
+    func_ty: FunctionType
+    ty: Type
+    bound: str
+
+
+@dataclass(frozen=True)
 class TypeInferenceError(Error):
     title: ClassVar[str] = "Cannot infer type"
     span_label: ClassVar[str] = (
@@ -393,6 +405,22 @@ class ArrayComprUnknownSizeError(Error):
         span_label: ClassVar[str] = (
             "since the number of elements yielded by this iterator is not statically "
             "known"
+        )
+
+
+@dataclass(frozen=True)
+class EmptyArrayCopyableError(Error):
+    title: ClassVar[str] = "Copyable elements"
+    span_label: ClassVar[str] = (
+        "`empty_array` cannot be used with copyable element type `{ty}`"
+    )
+    ty: Type
+
+    @dataclass(frozen=True)
+    class Explanation(Note):
+        message: ClassVar[str] = (
+            "Only arrays with non-copyable elements can be created empty. Consider "
+            "constructing the array directly, e.g. via an array comprehension."
         )
 
 

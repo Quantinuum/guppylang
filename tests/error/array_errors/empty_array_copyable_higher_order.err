@@ -1,8 +1,12 @@
-Error: Expected a linear element type (at $FILE:7:17)
+Error: Copyable elements (at $FILE:7:17)
   | 
 5 | @guppy
 6 | def main() -> None:
 7 |     make_empty = empty_array[float, 0]
-  |                  ^^^^^^^^^^^ Expected a linear element type, got type `float`
+  |                  ^^^^^^^^^^^ `empty_array` cannot be used with copyable element type
+  |                              `float`
+
+Note: Only arrays with non-copyable elements can be created empty. Consider
+constructing the array directly, e.g. via an array comprehension.
 
 Guppy compilation failed due to 1 previous error

@@ -6,4 +6,7 @@ Error: Expected a droppable type (at $FILE:14:8)
    |         ^ Expected a droppable type, got type `qubit` which is not
    |           implicitly droppable
 
+Note: Cannot instantiate `T := qubit` in `forall T. T -> None` since `qubit` is
+not implicitly droppable
+
 Guppy compilation failed due to 1 previous error

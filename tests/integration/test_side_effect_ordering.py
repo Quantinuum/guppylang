@@ -2,13 +2,17 @@
 side-effects.
 """
 
+from hugr.std.collections.borrow_array import EXTENSION as BORROW_ARRAY_EXTENSION
 from hugr import ops, Hugr, Node
 from hugr.std import PRELUDE
 import itertools
 from hugr import ops as hops
+import pytest
+from tket_exts import result
 
 from guppylang import guppy
-from guppylang.std.builtins import Function, owned, panic
+from guppylang.std.builtins import Function, divmod, nat, owned, panic
+from guppylang.std.num import int as guppy_int
 from guppylang.std.quantum import qubit, maybe_qubit
 from guppylang.std.quantum.functional import cx, h
 
@@ -20,7 +24,6 @@ from guppylang_internals.std._internal.compiler.tket_exts import (
     QSYSTEM_RANDOM_EXTENSION,
     RESULT_EXTENSION,
 )
-from hugr.std.collections.borrow_array import EXTENSION as BORROW_ARRAY_EXTENSION
 from guppylang.std.builtins import output, array
 from guppylang.std.qsystem.random import RNG
 from guppylang.std.quantum import discard, measure
@@ -66,8 +69,11 @@ def test_loads_do_not_propagate_call_effects():
 
     root.check()
 
-    effects = compute_effects(CallGraph(ENGINE.call_graph), ENGINE.func_effects)
-    assert ENGINE.load_graph[root.id, ()] == {(leaf.id, ())}
+    assert ENGINE.analyzed_graph is not None
+    effects = compute_effects(
+        CallGraph(ENGINE.analyzed_graph.call_graph), ENGINE.call_info.func_effects
+    )
+    assert ENGINE.analyzed_graph.load_graph[root.id, ()] == frozenset({(leaf.id, ())})
     assert effects[root.id, ()] == frozenset()
     assert effects[leaf.id, ()]
 
@@ -153,8 +159,7 @@ def test_different_effects_parallel(validate):
     @guppy
     def test(arr: array[qubit, 2] @ owned) -> None:
         output("a", True)  # Output effect
-        q = arr.take(1)  # No effect
-        # (yet, see https://github.com/Quantinuum/guppylang/issues/2122)
+        q = arr.take(1)  # Panic effect
         arr.discard_all_taken()  # Panic effect
         # q = measure_and_reset(q)
         mq = maybe_qubit()  # Allocation only
@@ -168,6 +173,9 @@ def test_different_effects_parallel(validate):
     hugr = compiled.modules[0]
     [out_a] = find_ext_nodes(
         hugr, RESULT_EXTENSION.get_op("result_bool").qualified_name()
+    )
+    [take] = find_ext_nodes(
+        hugr, BORROW_ARRAY_EXTENSION.get_op("borrow").qualified_name()
     )
     [discard_all_borrowed] = find_ext_nodes(
         hugr, BORROW_ARRAY_EXTENSION.get_op("discard_all_borrowed").qualified_name()
@@ -187,13 +195,13 @@ def test_different_effects_parallel(validate):
     assert set(hugr.outgoing_order_links(inp)) == {out_a, qalloc}
 
     # OUTPUT / PANIC effect
-    assert set(hugr.outgoing_order_links(out_a)) == {discard_all_borrowed, unwrap}
+    assert set(hugr.outgoing_order_links(out_a)) == {take, discard_all_borrowed, unwrap}
 
     # ALLOC / FREE effect
     assert set(hugr.outgoing_order_links(qalloc)) == {qfree1, qfree2}
 
     # Output node collects last nodes from all effects
-    final_nodes = {discard_all_borrowed, unwrap, qfree1, qfree2}
+    final_nodes = {take, discard_all_borrowed, unwrap, qfree1, qfree2}
     assert set(hugr.incoming_order_links(outp)) == final_nodes
     for n in final_nodes:
         assert list(hugr.outgoing_order_links(n)) == [outp]
@@ -402,6 +410,47 @@ def get_called_func_name(hugr, call_node):
     return op.f_name
 
 
+@pytest.mark.parametrize("number_type", [guppy_int, nat], ids=["int", "nat"])
+@pytest.mark.parametrize("op", ["idiv_u", "imod_u", "idivmod_u"])
+def test_integer_division_panic_effects(number_type, op, validate):
+    @guppy.comptime
+    def division_call(a: number_type, b: number_type) -> number_type:
+        if op == "idiv_u":
+            return a // b
+        elif op == "imod_u":
+            return a % b
+        elif op == "idivmod_u":
+            q, r = divmod(a, b)
+            return q + r
+        else:
+            raise ValueError(f"Unknown operation: {op}")
+
+    @guppy
+    def main(a: number_type, b: number_type) -> number_type:
+        output("before", True)
+        res = division_call(a, b)
+        output("after", False)
+        return res
+
+    package = main.with_minimal_opt().compile_function()
+    validate(package)
+
+    [hugr] = package.modules
+    [before, after] = find_ext_nodes(hugr, result.result_bool_def.qualified_name())
+    [call] = [
+        node
+        for node, data in hugr.nodes()
+        if isinstance(data.op, ops.Call)
+        and "division_call" in get_called_func_name(hugr, node)
+    ]
+    check_order(hugr, [before, call, after])
+
+    op_name = op if number_type is nat else "idivmod_u"
+    [divide] = find_ext_nodes(hugr, f"arithmetic.int.{op_name}")
+    [inp, out] = hugr.children(hugr[divide].parent)[:2]
+    check_order(hugr, [inp, divide, out])
+
+
 def test_panicking_calls_have_order_edges(validate):
     @guppy
     def panicking_func() -> None:
@@ -572,3 +621,78 @@ def test_decl(validate):
     assert "bar" in get_called_func_name(hugr, call)
 
     check_order(hugr, [inp, call_cfg, out])
+
+
+def test_qarray_exit(validate):
+    from guppylang.std.quantum import h
+
+    @guppy
+    def foo(arr: array[qubit, 3]) -> None:
+        h(arr[0])
+        exit("Success")
+        h(arr[0])  # Should be borrow-squashed
+        exit("Failure")  # Well we shouldn't have got here...
+
+    pkg = foo.with_minimal_opt().compile_function()
+    validate(pkg)
+    hugr = pkg.modules[0]
+
+    [get1, get2] = find_ext_nodes(hugr, "collections.borrow_arr.borrow")
+    [set1, set2] = find_ext_nodes(hugr, "collections.borrow_arr.return")
+    [exit1, exit2] = find_ext_nodes(hugr, "prelude.exit")
+
+    [inp, out] = hugr.children(hugr[get1].parent)[:2]
+    # get/set are in parallel because we don't care about order of panics
+    # (looking at order edges. Value edges will enforce serialization!)
+    for n in [get1, set1]:
+        check_order(hugr, [inp, n, exit1])
+    for n in [get2, set2]:
+        check_order(hugr, [exit1, n, exit2, out])
+
+    pkg = foo.compile_function()
+    validate(pkg)
+    hugr = pkg.modules[0]
+
+    [get1] = find_ext_nodes(hugr, "collections.borrow_arr.borrow")
+    # set1, get2 borrow-squashed
+    [set2] = find_ext_nodes(hugr, "collections.borrow_arr.return")
+    [exit1, exit2] = find_ext_nodes(hugr, "prelude.exit")
+
+    check_order(hugr, [get1, exit1, set2, exit2])
+
+
+def test_qarray_put_take_exit(validate):
+    @guppy
+    def foo(arr: array[qubit, 3]) -> None:
+        q = arr.take(0)
+        exit("Success")
+        q = h(q)  # Dataflow parallel
+        arr.put(q, 0)
+        q = arr.take(0)
+        exit("Failure")  # Well we shouldn't have got here...
+        arr.put(q, 0)
+
+    pkg = foo.with_minimal_opt().compile_function()
+    validate(pkg)
+    hugr = pkg.modules[0]
+
+    [get1, get2] = find_ext_nodes(hugr, "collections.borrow_arr.borrow")
+    [put1, put2] = find_ext_nodes(hugr, "collections.borrow_arr.return")
+    [exit1, exit2] = find_ext_nodes(hugr, "prelude.exit")
+
+    for n in [get2, put1]:
+        check_order(hugr, [get1, exit1, n, exit2, put2])
+
+    assert set(hugr.outgoing_order_links(exit1)) == {get2, put1}
+    assert set(hugr.incoming_order_links(exit2)) == {get2, put1}
+
+    pkg = foo.compile_function()
+    validate(pkg)
+    hugr = pkg.modules[0]
+
+    [get1] = find_ext_nodes(hugr, "collections.borrow_arr.borrow")
+    # put1, get2 borrow-squashed
+    [put2] = find_ext_nodes(hugr, "collections.borrow_arr.return")
+    [exit1, exit2] = find_ext_nodes(hugr, "prelude.exit")
+
+    check_order(hugr, [get1, exit1, exit2, put2])

@@ -779,6 +779,18 @@ def test_discard_empty_array(validate):
     validate(main.compile())
 
 
+def test_discard_empty_array_affine(validate):
+    @guppy.struct
+    class Item:
+        value: int
+
+    @guppy
+    def main() -> None:
+        empty_array[Item, 1]().discard_all_taken()
+
+    validate(main.compile())
+
+
 def test_take2(validate):
     # Tests actual panicking variants produce panics; and verifies behaviour
     # of quantum vs classical variants
