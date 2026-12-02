@@ -63,7 +63,7 @@ def compile_local_func_def(
     # Prepend captured variables to the function arguments
     func_ty = func.ty.to_hugr(ctx)
     closure_ty = ht.FunctionType([*captured_types, *func_ty.input], func_ty.output)
-    link_name = ctx.function_link_name(func.name)
+    link_name = ctx.register_and_mangle_link_name(func.name)
     func_builder = dfg.builder.define_function(
         link_name, closure_ty.input, closure_ty.output
     )

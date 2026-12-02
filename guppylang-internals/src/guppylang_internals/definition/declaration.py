@@ -229,8 +229,9 @@ class CheckedFunctionDecl(ParsedFunctionDecl, CompilableDef):
         )
 
         # Preserve external symbol names.
+        ctx.register_link_name(self.link_name)
         node = module.declare_function(
-            ctx.function_link_name(self.link_name, preserve_name=True),
+            self.link_name,
             self.ty.to_hugr_poly(ctx),
         )
         add_metadata(

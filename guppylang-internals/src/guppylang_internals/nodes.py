@@ -990,9 +990,6 @@ class CheckedModifiedBlock(ast.With):
     __reduce__ = object.__reduce__
     __reduce_ex__ = object.__reduce_ex__
 
-    def __str__(self) -> str:
-        return "__WithBlock__"
-
     def has_dagger(self) -> bool:
         return self.modifiers.has_dagger()
 

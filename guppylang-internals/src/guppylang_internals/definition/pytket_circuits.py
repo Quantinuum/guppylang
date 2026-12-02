@@ -221,13 +221,13 @@ class ParsedPytketDef(CallableDef, CompilableDef, CallableEffects):
 
         for _, data in circ.nodes():
             if isinstance(data.op, FuncDefn):
-                data.op.f_name = ctx.function_link_name(data.op.f_name)
+                data.op.f_name = ctx.register_and_mangle_link_name(data.op.f_name)
         mapping = module.hugr.insert_hugr(circ)
         hugr_func = mapping[circ.entrypoint]
 
         func_type = self.ty.to_hugr_poly(ctx)
         outer_func = module.module_root_builder().define_function(
-            ctx.function_link_name(self.name),
+            ctx.register_and_mangle_link_name(self.name),
             func_type.body.input,
             func_type.body.output,
         )

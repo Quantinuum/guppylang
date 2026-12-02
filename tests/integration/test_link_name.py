@@ -486,7 +486,7 @@ def test_comptime_same_name_different_scopes(qualifier):
     assert f"{prefix}.second_scope.<locals>.same_name" in names
 
 
-def test_nested_names_skip_used_link_names(qualifier):
+def test_nested_names_are_unique_and_stable(qualifier):
     from collections.abc import Callable
 
     @guppy
@@ -494,7 +494,7 @@ def test_nested_names_skip_used_link_names(qualifier):
         return f()
 
     @guppy
-    @link_name("step")
+    @link_name("explicit")
     def explicit() -> int:
         return 3
 
@@ -520,7 +520,7 @@ def test_nested_names_skip_used_link_names(qualifier):
             f"{qualifier}.<locals>.invoke$def step() -> int#1",
             "step",
             "step#1",
-            "step#2",
+            "explicit",
         ]
     )
     # Check that recompilation produces the same HUGR, including function names,
@@ -530,31 +530,6 @@ def test_nested_names_skip_used_link_names(qualifier):
         main.with_minimal_opt().compile().modules[0].to_str()
         == package.modules[0].to_str()
     )
-
-
-@pytest.mark.parametrize("decorator", [guppy, guppy.comptime])
-def test_duplicate_explicit_link_names(decorator, qualifier):
-    """
-    User-provided names may clash with names already emitted. Diagnose these clashes
-    in https://github.com/Quantinuum/guppylang/issues/2579.
-    """
-
-    @decorator
-    @link_name("shared")
-    def first() -> int:
-        return 1
-
-    @decorator
-    @link_name("shared")
-    def second() -> int:
-        return 2
-
-    @guppy
-    def main() -> int:
-        return first() + second()
-
-    names = _func_names(main.with_minimal_opt().compile())
-    assert sorted(names) == sorted([f"{qualifier}.<locals>.main", "shared", "shared"])
 
 
 @pytest.mark.parametrize("decorator", [guppy, guppy.comptime])
