@@ -351,8 +351,11 @@ class CheckedFunctionDef(ParsedFunctionDef, CompilableDef):
         """
         hugr_ty = self.ty.to_hugr_poly(ctx)
         link_name = self.link_name
-        # If the function is generic, the name will be changed even if explicit, thus
-        # uniqueness is required
+        # Preserve explicit names only for non-generic functions. For generic ones,
+        # deduplicate anyway. Deduplication makes specialization names depend on
+        # compilation order. However, names of generic functions with callable arguments
+        # may already be unpredictable, since specialization names include the
+        # callable arguments' names.
         if self.preserve_link_name and not self.mono_args:
             ctx.register_link_name(link_name)
         else:

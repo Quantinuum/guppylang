@@ -115,7 +115,6 @@ class CompilerContext(ToHugrContext):
 
     #: Names allocated in this module, and collision counters for their base names.
     used_function_names: set[str]
-    generated_function_names: set[str]
     function_name_counters: dict[str, int]
 
     #: The definitions that should be exported (i.e. made public) in the Hugr module
@@ -144,7 +143,6 @@ class CompilerContext(ToHugrContext):
         file_table: StringTable | None = None,
     ) -> None:
         self.used_function_names = set()
-        self.generated_function_names = set()
         self.function_name_counters = {}
         self.module = module
         self.worklist = {}
@@ -170,13 +168,14 @@ class CompilerContext(ToHugrContext):
     def register_and_mangle_link_name(self, name: str) -> str:
         """Uniquify generated names; reject collisions with preserved names."""
         base = name
-        suffix = self.function_name_counters.get(base, 0)
-        while name in self.generated_function_names:
-            suffix += 1
+        suffix = self.function_name_counters.get(base)
+        if suffix is not None:
             name = f"{base}#{suffix}"
+            suffix += 1
+        else:
+            suffix = 0
         self.register_link_name(name)
-        self.function_name_counters[base] = suffix
-        self.generated_function_names.add(name)
+        self.function_name_counters[base] = suffix + 1
         return name
 
     def build_compiled_def(self, def_id: DefId, type_args: Inst | None) -> CompiledDef:

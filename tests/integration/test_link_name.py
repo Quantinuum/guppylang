@@ -486,6 +486,38 @@ def test_comptime_same_name_different_scopes(qualifier):
     assert f"{prefix}.second_scope.<locals>.same_name" in names
 
 
+@pytest.mark.parametrize("import_method", ["pytket", "load_pytket"])
+def test_pytket_circuit_names_are_unique(import_method, validate):
+    from pytket import Circuit
+
+    first_circuit = Circuit(1, name="my_name").H(0)
+    second_circuit = Circuit(1, name="my_name").X(0)
+
+    if import_method == "pytket":
+
+        @guppy.pytket(first_circuit)
+        def first(q: qubit) -> None: ...
+
+        @guppy.pytket(second_circuit)
+        def second(q: qubit) -> None: ...
+
+    else:
+        first = guppy.load_pytket("first", first_circuit, use_arrays=False)
+        second = guppy.load_pytket("second", second_circuit, use_arrays=False)
+
+    @guppy
+    def main(q: qubit) -> None:
+        first(q)
+        second(q)
+
+    package = main.with_minimal_opt().compile_function()
+    names = _func_names(package)
+    assert "my_name" in names
+    assert "my_name#1" in names
+    assert len(names) == len(set(names))
+    validate(package)
+
+
 def test_nested_names_are_unique_and_stable(qualifier):
     from collections.abc import Callable
 
@@ -524,7 +556,7 @@ def test_nested_names_are_unique_and_stable(qualifier):
         ]
     )
     # Check that recompilation produces the same HUGR, including function names,
-    # even after compiling another function in the same process.
+    # even after compiling a function that was already compiled.
     explicit.compile_function()
     assert (
         main.with_minimal_opt().compile().modules[0].to_str()
