@@ -266,7 +266,7 @@ class array[T, n: nat](builtins.list[T]):
         return some(self.take(idx))
 
     @custom_function(
-        ArraySetitemCompiler(elem_first=True, overwrite=False),
+        ArraySetitemCompiler(elem_first=True),
         checker=ArrayIndexChecker(expr_index=2),
         effects=[Effect.PANIC],  # If element not taken, or index out-of-bounds.
     )

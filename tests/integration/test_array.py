@@ -26,6 +26,11 @@ from guppylang.std.quantum import (
 )
 
 
+@guppy.struct
+class AffineStruct:
+    x: int
+
+
 def test_len_execute(validate, run_int_fn):
     @guppy
     def main(xs: array[float, 42]) -> int:
@@ -297,39 +302,13 @@ def test_mutate_struct_array(validate):
 
 
 def test_mutate_affine_classical_struct_array(run_int_fn):
-    @guppy.struct
-    class S:
-        x: int
-
     @guppy
     def main() -> int:
-        xs = array(S(1))
+        xs = array(AffineStruct(1))
         xs[0].x = 5
         return xs[0].x
 
     run_int_fn(main, expected=5)
-
-
-def test_overwrite_affine_array_elements(run_int_fn):
-    @guppy.struct
-    class S:
-        x: int
-
-    @guppy
-    def main() -> int:
-        xs = array(S(1), S(2))
-        xs[0] = S(7)
-
-        ys = array(array(1))
-        ys[0] = array(5)
-
-        zs = array(S(3))
-        zs.take(0)
-        zs[0] = S(9)
-
-        return xs[0].x + ys[0][0] + zs[0].x
-
-    run_int_fn(main, expected=21)
 
 
 def test_generic_function(validate):
@@ -784,13 +763,9 @@ def test_take_put(validate):
 
 
 def test_take_put_affine_classical_struct(run_int_fn):
-    @guppy.struct
-    class S:
-        x: int
-
     @guppy
     def main() -> int:
-        xs = array(S(42))
+        xs = array(AffineStruct(42))
         value = xs.take(0)
         xs.put(value, 0)
         return xs[0].x
@@ -798,15 +773,13 @@ def test_take_put_affine_classical_struct(run_int_fn):
     run_int_fn(main, expected=42)
 
 
-def test_put_full_affine_classical_struct_panics():
-    @guppy.struct
-    class S:
-        x: int
-
+def test_put_full_affine_classical_struct_panics(validate):
     @guppy
     def main() -> None:
-        xs: array[S, 1] = array(S(42))
-        xs.put(S(43), 0)
+        xs: array[AffineStruct, 1] = array(AffineStruct(42))
+        xs.put(AffineStruct(43), 0)
+
+    validate(main.compile())
 
     with pytest.raises(
         EmulatorError, match="Array already contains an element at this index"
@@ -960,21 +933,20 @@ def test_discard_not_all_taken(validate):
         main.emulator(2).coinflip_sim().run()
 
 
-def test_discard_all_taken_affine_classical_struct():
-    @guppy.struct
-    class S:
-        x: int
-
+def test_discard_all_taken_affine_classical_struct(validate):
     @guppy
     def not_all_taken() -> None:
-        array(S(1)).discard_all_taken()
+        array(AffineStruct(1)).discard_all_taken()
 
     @guppy
     def all_taken() -> None:
-        arr = array(S(1))
+        arr = array(AffineStruct(1))
         arr.take(0)
         arr.discard_all_taken()
         output("after_discard", 42)
+
+    validate(not_all_taken.compile())
+    validate(all_taken.compile())
 
     with pytest.raises(
         EmulatorError,
