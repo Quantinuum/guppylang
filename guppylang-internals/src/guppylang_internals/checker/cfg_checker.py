@@ -7,9 +7,9 @@ Operates on CFGs produced by the `CFGBuilder`. Produces a `CheckedCFG` consistin
 import ast
 import collections
 import itertools
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import ClassVar
+from typing import ClassVar, assert_never
 
 from guppylang_internals.ast_util import line_col
 from guppylang_internals.cfg.bb import BB, ModifierAssignment
@@ -74,6 +74,15 @@ class CheckedBB[V](BB):
     """
 
     sig: Signature[V] = field(default_factory=Signature.empty)
+    """ Variables *used* either in the BB or its dominators (unlike `def_ass_before` or
+    `ass_before` which includes variables not used), and their (dominating) defining BB.
+    Unfortunately this has to be keyed by string as Variable is not hashable;
+    TODO consider parametrizing by variable-id as well as V, or making Variable hash."""
+    vars_from_dominators: Mapping[str, tuple["CheckedBB[V]", V]] = field(
+        default_factory=dict
+    )
+    """ Variables from this BB to be used via nonlocal `dom` edges by dominated BBs."""
+    dom_vars_out: Mapping[str, V] = field(default_factory=dict)
 
 
 class CheckedCFG[V](BaseCFG[CheckedBB[V]]):
@@ -140,6 +149,11 @@ def check_cfg(
     inout_vars = [v for v in inputs if InputFlags.Inout in v.flags]
     cfg.analyze(ass_before, ass_before, [v.name for v in inout_vars])
     captured_live_names = ass_before & cfg.live_before[cfg.entry_bb].keys()
+    dom_edge_sources: dict[BB, set[str]] = {}
+    for bb in cfg.bbs:
+        for v, src in cfg.ass_before.get(bb, {}).items():
+            if isinstance(src, BB):
+                dom_edge_sources.setdefault(src, set()).add(v)
 
     # We start by compiling the entry BB
     checked_cfg: CheckedCFG[Variable] = CheckedCFG([v.ty for v in inputs], return_ty)
@@ -148,6 +162,8 @@ def check_cfg(
         checked_cfg,
         inputs,
         return_ty,
+        frozenset(dom_edge_sources.get(cfg.entry_bb, set())),
+        {},
         generic_args,
         globals,
         modified_block_name_base,
@@ -187,6 +203,8 @@ def check_cfg(
                 checked_cfg,
                 input_row,
                 return_ty,
+                frozenset(dom_edge_sources.get(bb, set())),
+                compiled,
                 generic_args,
                 globals,
                 modified_block_name_base,
@@ -245,6 +263,47 @@ def check_cfg(
     check_cfg_unitary(linearity_checked_cfg, linearity_checked_cfg.unitary_flags)
 
     return linearity_checked_cfg
+
+
+def supports_dom_edge(ty: Type) -> bool:
+    """Determines if a variable of the given type
+    can be passed down a nonlocal `dom` edge in the Hugr.
+
+    A temporary measure until https://github.com/Quantinuum/tket2/issues/1883
+    is solved, (TODO) can be removed after that."""
+    from tket_exts import measurement
+
+    from guppylang_internals.tys.ty import (
+        BoundTypeVar,
+        EnumType,
+        ExistentialTypeVar,
+        FunctionType,
+        NoneType,
+        NumericType,
+        OpaqueType,
+        StructType,
+        TupleType,
+    )
+
+    if not ty.copyable:
+        return False
+
+    match ty:
+        case OpaqueType():
+            assert not ty.unsolved_vars
+            if ty.bound_vars:
+                return False
+            return ty.to_hugr(None) != measurement.measurement_t
+        case TupleType():
+            return all(supports_dom_edge(elt) for elt in ty.element_types)
+        case FunctionType() | NoneType() | NumericType() | EnumType():
+            return True
+        case FunctionDefType() | BoundTypeVar() | ExistentialTypeVar():
+            return False
+        case StructType():
+            return all(supports_dom_edge(field.ty) for field in ty.fields)
+        case x:
+            assert_never(x)
 
 
 @dataclass(frozen=True)
@@ -352,6 +411,8 @@ def check_bb(
     checked_cfg: CheckedCFG[Variable],
     inputs: Row[Variable],
     return_ty: Type,
+    dom_vars_out: frozenset[str],
+    compiled: Mapping[BB, CheckedBB[Variable]],
     generic_args: dict[str, Argument],
     globals: Globals,
     modified_block_name_base: str,
@@ -384,10 +445,28 @@ def check_bb(
         )
         raise GuppyError(_assigned_in_modifier_error(x, use, assignment))
 
-    # Check the basic block
+    # Check the basic block. First compute the variables available.
+    # The logic here mirrors how these variables are excluded from `outputs` below.
+    vars_from_dominators = {
+        # Safe to access compiled[dom_bb] because we check BB's reached along paths
+        # (and any dominator appears on every possible path).
+        v.name: (compiled[dom_bb], v)
+        for v_name in cfg.live_before.get(bb, {})
+        if bb not in [cfg.entry_bb, cfg.exit_bb]
+        # Linearity checking requires live variables to be accounted for, so we cannot:
+        #   if v_name in bb.vars.used
+        # ...as this would remove vars_from_dominators of *successors* but not of bb.
+        if isinstance(dom_bb := cfg.ass_before.get(bb, {}).get(v_name), BB)
+        # dom_vars_out contains only Variables which were allowed by supports_dom_edge.
+        if (v := compiled[dom_bb].dom_vars_out.get(v_name)) is not None
+    }
+    locals = {
+        **{v.name: v for v in inputs},
+        **{v.name: v for _, v in vars_from_dominators.values()},
+    }
     ctx = Context(
         globals,
-        Locals({v.name: v for v in inputs}),
+        Locals(locals),
         generic_args,
         modified_block_name_base=modified_block_name_base,
         modified_block_counter=modified_block_counter,
@@ -462,9 +541,22 @@ def check_bb(
             power_err.add_sub_diagnostic(AssignedInModifierError.PowerExplanation(None))
             raise GuppyError(power_err)
 
-    # Finally, we need to compute the signature of the basic block
+    # Finally, we need to compute the signature of the basic block.
+    # Remove values that the successor block will get directly from a dominator, i.e.
+    # that do not need to be inputs (mirroring logic for `vars_from_dominators` above).
     outputs = [
-        [ctx.locals[x] for x in cfg.live_before[succ] if x in ctx.locals]
+        [
+            ctx.locals[x]
+            for x in cfg.live_before[succ]
+            if x in ctx.locals  # Rule out globals first
+            and (
+                succ in [cfg.entry_bb, cfg.exit_bb]
+                or not isinstance(cfg.ass_before.get(succ, {}).get(x), BB)
+                # We cannot use `compiled` because we have not necessarily reached
+                # this BB through all dominators of this BB's *successor*.
+                or not supports_dom_edge(ctx.locals[x].ty)
+            )
+        ]
         for succ in bb.successors
     ]
     dummy_outputs = [
@@ -478,7 +570,15 @@ def check_bb(
         checked_cfg,
         checked_stmts,
         reachable=bb.reachable,
+        # We could filter out vars_from_dominators from inputs here, but that would
+        # only affect dummy basic blocks, for which we don't care.
         sig=Signature(inputs, outputs, dummy_outputs),
+        vars_from_dominators=vars_from_dominators,
+        dom_vars_out={
+            v: ctx.locals[v]
+            for v in dom_vars_out
+            if supports_dom_edge(ctx.locals[v].ty)
+        },
     )
     checked_bb.successors = [None] * len(bb.successors)  # type: ignore[list-item]
     checked_bb.branch_pred = bb.branch_pred

@@ -136,7 +136,11 @@ class CFG(BaseCFG[BB]):
             stats, initial=inout_live, include_unreachable=True
         ).run(self.bbs)
         self.ass_before, self.maybe_ass_before = AssignmentAnalysis(
-            stats, def_ass_before, maybe_ass_before, include_unreachable=True
+            stats,
+            def_ass_before,
+            self.entry_bb,
+            maybe_ass_before,
+            include_unreachable=True,
         ).run_unpacked(self.bbs)
 
         return stats

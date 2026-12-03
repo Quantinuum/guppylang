@@ -288,9 +288,10 @@ class BBLinearityChecker(ast.NodeVisitor):
         # Manufacture a scope that holds all places that are live at the start
         # of this BB
         input_scope = Scope()
-        for var in bb.sig.input_row:
+        for var in bb_vars(bb):
             assert var.defined_at is not None
             input_scope.assign(var, var.defined_at)
+
         self.func_name = func_name
         self.func_inputs = func_inputs
         self.globals = globals
@@ -842,6 +843,11 @@ class BBLinearityChecker(ast.NodeVisitor):
                 self._reassign_single_inout_arg(var, var.defined_at or use)
 
 
+def bb_vars[V](bb: CheckedBB[V]) -> Generator[V, None, None]:
+    yield from bb.sig.input_row
+    yield from (v for _, v in bb.vars_from_dominators.values())
+
+
 def leaf_places(place: Place) -> Iterator[Place]:
     """Returns all leaf descendant projections of a place."""
     stack = [place]
@@ -1033,7 +1039,7 @@ def check_cfg_linearity(
     than just variables.
     """
     bb_checker = BBLinearityChecker()
-    func_inputs: dict[PlaceId, Variable] = {v.id: v for v in cfg.entry_bb.sig.input_row}
+    func_inputs: dict[PlaceId, Variable] = {v.id: v for v in bb_vars(cfg.entry_bb)}
     scopes: dict[BB, Scope] = {
         bb: bb_checker.check(
             bb,
@@ -1048,7 +1054,7 @@ def check_cfg_linearity(
 
     # Mark the borrowed variables as implicitly used in the exit BB
     exit_scope = scopes[cfg.exit_bb]
-    for var in cfg.entry_bb.sig.input_row:
+    for var in bb_vars(cfg.entry_bb):
         if InputFlags.Inout in var.flags:
             exit_scope.use(var, InoutReturnSentinel(var=var), UseKind.RETURN)
 
@@ -1063,7 +1069,7 @@ def check_cfg_linearity(
     live_default: LivenessDomain[PlaceId] = (
         {
             leaf.id: cfg.exit_bb
-            for var in cfg.entry_bb.sig.input_row
+            for var in bb_vars(cfg.entry_bb)
             if InputFlags.Inout in var.flags
             for leaf in leaf_places(var)
         }
@@ -1167,7 +1173,9 @@ def check_cfg_linearity(
                     raise GuppyError(err)
 
         def live_places_row(
-            bb: BB, original_row: Row[Variable], pred_scope: Scope | None
+            bb: CheckedBB[Variable],
+            original_row: Row[Variable],
+            pred_scope: Scope | None,
         ) -> Row[Place]:
             """Construct a row of all places that are live at the start of a given BB.
 
@@ -1177,7 +1185,13 @@ def check_cfg_linearity(
             if bb in (cfg.entry_bb, cfg.exit_bb):
                 return original_row
             assert pred_scope is not None
-            return [pred_scope[x] for x in live_before[bb]]
+            return [
+                pred_scope[x]
+                for x in live_before[bb]
+                if not (
+                    isinstance(x, Variable.Id) and x.name in bb.vars_from_dominators
+                )
+            ]
 
         assert isinstance(bb, CheckedBB)
         sig = Signature(
@@ -1195,6 +1209,8 @@ def check_cfg_linearity(
             bb.statements,
             branch_pred=bb.branch_pred,
             reachable=bb.reachable,
+            dom_vars_out=bb.dom_vars_out,
+            vars_from_dominators=bb.vars_from_dominators,
             sig=sig,
         )
 
@@ -1211,4 +1227,9 @@ def check_cfg_linearity(
     for bb in cfg.bbs:
         checked[bb].predecessors = [checked[pred] for pred in bb.predecessors]
         checked[bb].successors = [checked[succ] for succ in bb.successors]
+        checked[bb].vars_from_dominators = {
+            k: (checked[dom_bb], v)
+            for k, (dom_bb, v) in bb.vars_from_dominators.items()
+        }
+        checked[bb].dom_vars_out = bb.dom_vars_out
     return result_cfg

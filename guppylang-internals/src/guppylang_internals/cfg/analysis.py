@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 from collections.abc import Hashable, Iterable
+from enum import Enum
 
 from guppylang_internals.cfg.bb import BB, VariableStats
 
@@ -146,8 +147,32 @@ class LivenessAnalysis[VId: Hashable](BackwardAnalysis[LivenessDomain[VId]]):
         }
 
 
+class DefAssignmentSource(Enum):
+    """The source from which a variable is definitely assigned, if not resolved to
+    a single basic block."""
+
+    """Bottom of lattice - no known source - used to bootstrap the analysis and still
+    allow reaching the greatest fixed point: joins with any X to give X"""
+    NONE = "None"
+
+    """Top of lattice; multiple sources - joins with anything to give MULTIPLE"""
+    MULTIPLE = "Multiple"
+
+
+def join_def_ass(
+    bb1: BB | DefAssignmentSource, bb2: BB | DefAssignmentSource
+) -> BB | DefAssignmentSource:
+    if bb1 == DefAssignmentSource.NONE:
+        return bb2
+    if bb2 == DefAssignmentSource.NONE:
+        return bb1
+    if bb1 == bb2:
+        return bb1
+    return DefAssignmentSource.MULTIPLE
+
+
 # Set of variables that are definitely assigned at the start of a BB
-type DefAssignmentDomain[VId: Hashable] = set[VId]
+type DefAssignmentDomain[VId: Hashable] = dict[VId, BB | DefAssignmentSource]
 
 # Set of variables that are assigned on (at least) some paths to a BB. Definitely
 # assigned variables are a subset of this
@@ -176,6 +201,7 @@ class AssignmentAnalysis[VId: Hashable](ForwardAnalysis[AssignmentDomain[VId]]):
         self,
         stats: dict[BB, VariableStats[VId]],
         ass_before_entry: set[VId],
+        entry: BB,
         maybe_ass_before_entry: set[VId],
         include_unreachable: bool = False,
     ) -> None:
@@ -188,6 +214,7 @@ class AssignmentAnalysis[VId: Hashable](ForwardAnalysis[AssignmentDomain[VId]]):
         self.stats = stats
         self.ass_before_entry = ass_before_entry
         self.maybe_ass_before_entry = maybe_ass_before_entry
+        self.entry = entry
         self.all_vars = (
             set.union(*(set(stat.assigned.keys()) for stat in stats.values()))
             | ass_before_entry
@@ -197,7 +224,19 @@ class AssignmentAnalysis[VId: Hashable](ForwardAnalysis[AssignmentDomain[VId]]):
     def initial(self) -> AssignmentDomain[VId]:
         # Note that definite assignment must start with `all_vars` instead of only
         # `ass_before_entry` since we want to compute the *greatest* fixpoint.
-        return self.all_vars, self.maybe_ass_before_entry
+        # ALAN: however, I think this won't work, since the None-values will prevent
+        # any variable (other than that assigned by the block itself) gaining a non-None
+        # assigning block (which doesn't seem wrong, but seems contrary to the comment).
+        # So that *might* be ok, but in which case the comment above is wrong ;-).
+        # If it doesn't work, we'll need ForwardsAnalysis to pass the BB to initial(),
+        # and use it as the value here.
+        return (
+            {
+                **dict.fromkeys(self.all_vars, DefAssignmentSource.NONE),
+                **dict.fromkeys(self.ass_before_entry, self.entry),
+            },
+            self.maybe_ass_before_entry,
+        )
 
     def include_unreachable(self) -> bool:
         return self._include_unreachable
@@ -206,10 +245,20 @@ class AssignmentAnalysis[VId: Hashable](ForwardAnalysis[AssignmentDomain[VId]]):
         # We always include the variables that are definitely assigned before the entry,
         # even if the join is empty
         if len(ts) == 0:
-            return self.ass_before_entry, self.ass_before_entry
+            return dict.fromkeys(
+                self.ass_before_entry, self.entry
+            ), self.ass_before_entry
 
-        def_ass = set.intersection(*(def_ass for def_ass, _ in ts))
-        maybe_ass = set.union(*(maybe_ass for _, maybe_ass in ts))
+        def_ass, _ = ts[0]
+        def_ass = dict(def_ass)  # copy to avoid mutating the original
+        maybe_ass = set.union(*(m for _d, m in ts))
+        for d, _ in ts[1:]:
+            # Intersect keys
+            for k in [v for v in def_ass if v not in d]:
+                del def_ass[k]
+            for v, bb in d.items():
+                if bb2 := def_ass.get(v):
+                    def_ass[v] = join_def_ass(bb, bb2)
         return def_ass, maybe_ass
 
     def apply_bb(
@@ -218,7 +267,7 @@ class AssignmentAnalysis[VId: Hashable](ForwardAnalysis[AssignmentDomain[VId]]):
         stats = self.stats[bb]
         def_ass_before, maybe_ass_before = val_before
         return (
-            def_ass_before | stats.assigned.keys(),
+            {**def_ass_before, **dict.fromkeys(stats.assigned.keys(), bb)},
             maybe_ass_before | stats.assigned.keys(),
         )
 

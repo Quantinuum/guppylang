@@ -11,6 +11,7 @@ from guppylang_internals.checker.cfg_checker import (
     CheckedCFG,
     Row,
     Signature,
+    supports_dom_edge,
 )
 from guppylang_internals.checker.core import Place, PlaceId, Variable
 from guppylang_internals.compiler.builder import BlockBuilder, DFBuilder, ops
@@ -58,8 +59,21 @@ def compile_cfg(
     )
 
     blocks: dict[CheckedBB[Place], tuple[ToNode, Sequence[hc.Block | None]]] = {}
+    dom_edge_sources: dict[tuple[CheckedBB[Place], PlaceId], Wire] = {}
+
+    def compile_after_dominators(bb: CheckedBB[Place]) -> None:
+        if bb in blocks:
+            return
+        for dom_block, _ in bb.vars_from_dominators.values():
+            compile_after_dominators(dom_block)
+        node, adaptors, new_dom_edge_sources = compile_bb(
+            bb, builder, container, bb == cfg.entry_bb, dom_edge_sources, ctx
+        )
+        blocks[bb] = (node, adaptors)
+        dom_edge_sources.update({(bb, v): w for v, w in new_dom_edge_sources.items()})
+
     for bb in cfg.bbs:
-        blocks[bb] = compile_bb(bb, builder, container, bb == cfg.entry_bb, ctx)
+        compile_after_dominators(bb)
     for bb in cfg.bbs:
         block, adaptors = blocks[bb]
         for i, (succ, adaptor) in enumerate(zip(bb.successors, adaptors, strict=True)):
@@ -78,16 +92,20 @@ def compile_bb(
     builder: hc.Cfg,
     outer: DFBuilder,
     is_entry: bool,
+    dom_var_wires: Mapping[tuple[CheckedBB[Place], PlaceId], Wire],
     ctx: CompilerContext,
-) -> tuple[ToNode, Sequence[hc.Block | None]]:
-    """Compiles a single basic block to Hugr. Returns the block,
-    and for each successor an optional extra block which must intervene
-    on the edge to that successor.
+) -> tuple[ToNode, Sequence[hc.Block | None], Mapping[PlaceId, Wire]]:
+    """Compiles a single basic block to Hugr. Returns
+    * the Hugr block,
+    * for each successor an optional extra block which must intervene
+      on the edge to that successor
+    * a mapping from variables in `bb.dom_vars_out` to their final Wire
     """
     # The exit BB is completely empty
     if bb.is_exit:
         assert len(bb.statements) == 0
-        return builder.exit, []
+        assert bb.vars_from_dominators == {}
+        return builder.exit, [], {}
 
     # Unreachable BBs (besides the exit) should have been removed by now
     assert bb.reachable
@@ -106,6 +124,12 @@ def compile_bb(
     dfg = DFContainer(block, ctx)
     for v, wire in zip(inputs, block.input_node, strict=True):
         dfg[v] = wire
+    for v_name, (dom_bb, v) in bb.vars_from_dominators.items():
+        assert isinstance(v, Variable)
+        assert v_name == v.name
+        assert supports_dom_edge(v.ty)
+        dfg[v] = dom_var_wires[(dom_bb, v.id)]
+
     dfg = StmtCompiler(ctx).compile_stmts(bb.statements, dfg)
 
     # If we branch, we also have to compile the branch predicate
@@ -160,7 +184,7 @@ def compile_bb(
                 succ_adaptors[i] = tgt_block
 
     block.set_block_outputs(branch_port, *(dfg[v] for v in outputs))
-    return block, succ_adaptors
+    return block, succ_adaptors, {v.id: dfg[v] for v in bb.dom_vars_out.values()}
 
 
 def insert_return_vars(cfg: CheckedCFG[Place]) -> None:
