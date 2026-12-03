@@ -486,36 +486,26 @@ def test_comptime_same_name_different_scopes(qualifier):
     assert f"{prefix}.second_scope.<locals>.same_name" in names
 
 
-@pytest.mark.parametrize("import_method", ["pytket", "load_pytket"])
-def test_pytket_circuit_names_are_unique(import_method, validate):
-    from pytket import Circuit
+def test_comptime_respects_user_link_name(qualifier):
+    """Regression test for https://github.com/Quantinuum/guppylang/issues/2578."""
+    from guppylang.std.array import array
 
-    first_circuit = Circuit(1, name="my_name").H(0)
-    second_circuit = Circuit(1, name="my_name").X(0)
+    n = guppy.nat_var("n")
 
-    if import_method == "pytket":
-
-        @guppy.pytket(first_circuit)
-        def first(q: qubit) -> None: ...
-
-        @guppy.pytket(second_circuit)
-        def second(q: qubit) -> None: ...
-
-    else:
-        first = guppy.load_pytket("first", first_circuit, use_arrays=False)
-        second = guppy.load_pytket("second", second_circuit, use_arrays=False)
+    @guppy.comptime
+    @link_name("totally_qualified_override_name")
+    def values() -> array[int, n]:
+        return list(range(n))
 
     @guppy
-    def main(q: qubit) -> None:
-        first(q)
-        second(q)
+    def main() -> None:
+        _ = values[2]()
+        _ = values[3]()
 
-    package = main.with_minimal_opt().compile_function()
-    names = _func_names(package)
-    assert "my_name" in names
-    assert "my_name#1" in names
-    assert len(names) == len(set(names))
-    validate(package)
+    names = _func_names(main.with_minimal_opt().compile())
+    prefix = "totally_qualified_override_name"
+    assert f"{prefix}$2" in names
+    assert f"{prefix}$3" in names
 
 
 def test_nested_names_are_unique_and_stable(qualifier):
@@ -598,23 +588,33 @@ def test_specialized_explicit_link_names_are_unique(decorator):
     ]
 
 
-def test_comptime_respects_user_link_name(qualifier):
-    """Regression test for https://github.com/Quantinuum/guppylang/issues/2578."""
-    from guppylang.std.array import array
+@pytest.mark.parametrize("import_method", ["pytket", "load_pytket"])
+def test_pytket_circuit_names_are_unique(import_method, validate):
+    from pytket import Circuit
 
-    n = guppy.nat_var("n")
+    first_circuit = Circuit(1, name="my_name").H(0)
+    second_circuit = Circuit(1, name="my_name").X(0)
 
-    @guppy.comptime
-    @link_name("totally_qualified_override_name")
-    def values() -> array[int, n]:
-        return list(range(n))
+    if import_method == "pytket":
+
+        @guppy.pytket(first_circuit)
+        def first(q: qubit) -> None: ...
+
+        @guppy.pytket(second_circuit)
+        def second(q: qubit) -> None: ...
+
+    else:
+        first = guppy.load_pytket("first", first_circuit, use_arrays=False)
+        second = guppy.load_pytket("second", second_circuit, use_arrays=False)
 
     @guppy
-    def main() -> None:
-        _ = values[2]()
-        _ = values[3]()
+    def main(q: qubit) -> None:
+        first(q)
+        second(q)
 
-    names = _func_names(main.with_minimal_opt().compile())
-    prefix = "totally_qualified_override_name"
-    assert f"{prefix}$2" in names
-    assert f"{prefix}$3" in names
+    package = main.with_minimal_opt().compile_function()
+    names = _func_names(package)
+    assert "my_name" in names
+    assert "my_name#1" in names
+    assert len(names) == len(set(names))
+    validate(package)
