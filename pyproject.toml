@@ -42,7 +42,7 @@ guppylang = { workspace = true }
 guppylang-internals = { workspace = true }
 miette-py = { workspace = true }
 # Uncomment these to test the latest dependency version during development
-hugr = { git = "https://github.com/quantinuum/hugr", subdirectory = "hugr-py", rev = "39b859959534b11398168a2b6ec3e8b73494a03f" }
+hugr = { git = "https://github.com/quantinuum/hugr", subdirectory = "hugr-py", rev = "3a3722c54ff58da0f864b5d8df4e0f936e67bc3d" }
 # tket = { git = "https://github.com/quantinuum/tket2", subdirectory = "tket/tket-py", rev = "515be0d" }
 
 [build-system]
