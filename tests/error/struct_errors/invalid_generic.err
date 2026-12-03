@@ -5,4 +5,7 @@ Error: Expected a type parameter (at $FILE:10:23)
 10 | class MyStruct(Generic[X]):
    |                        ^ Expected a type parameter
 
+Help: Guppy type variables must be declared with `guppy.type_var("X")` (or
+`guppy.nat_var("X")` for a natural number) instead of `typing.TypeVar`
+
 Guppy compilation failed due to 1 previous error

@@ -4,7 +4,7 @@ import linecache
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from types import FrameType
-from typing import TYPE_CHECKING, ClassVar, TypeGuard
+from typing import TYPE_CHECKING, ClassVar, TypeGuard, TypeVar
 
 from guppylang_internals.ast_util import AstNode, annotate_location, parse_source
 from guppylang_internals.checker.core import Globals
@@ -23,6 +23,7 @@ from guppylang_internals.error import GuppyError, InternalGuppyError
 from guppylang_internals.frame_util import FrameSnapshot
 from guppylang_internals.ipython_inspect import is_running_ipython
 from guppylang_internals.span import SourceMap, Span, class_header_span, to_span
+from guppylang_internals.tys.errors import IllegalPythonTypeArgError
 from guppylang_internals.tys.param import Parameter
 from guppylang_internals.tys.parsing import (
     TypeParsingCtx,
@@ -385,5 +386,15 @@ def params_from_ast(nodes: Sequence[ast.expr], globals: Globals) -> list[Paramet
                 params.append(defn.to_param(len(params)))
                 params_set.add(defn.id)
                 continue
-        raise GuppyError(ExpectedError(node, "a type parameter"))
+        err = ExpectedError(node, "a type parameter")
+        if isinstance(node, ast.Name):
+            if node.id in globals.f_locals:
+                value = globals.f_locals[node.id]
+            else:
+                value = globals.f_globals.get(node.id)
+            if isinstance(value, TypeVar):
+                err.add_sub_diagnostic(
+                    IllegalPythonTypeArgError.UseGuppyTypeVar(None, value.__name__)
+                )
+        raise GuppyError(err)
     return params
