@@ -432,9 +432,9 @@ class CompilationEngine:
         self.call_info.func_effects.setdefault(func, set()).update(effects)
 
     def _invalidate_analysis(self) -> None:
-        """Drops the analysis of the last `check()` before checking more definitions
-        outside of `check()`, e.g. when they are used from Python. The analysis would
-        be stale anyway, and `check()` recomputes it before compilation."""
+        """Invalidates all intermediate analysis results cached in the compiler.
+        Call this before starting fresh checking or compilation phases; the results
+        would be stale either way."""
         self.analyzed_graph = None
 
     def assert_stage(self, stage: CompilationStage, context: str) -> None:
