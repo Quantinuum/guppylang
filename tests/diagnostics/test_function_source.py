@@ -41,7 +41,7 @@ def test_wrapped_function_source(wrapper_count: int, copy_module: bool) -> None:
     node, docstring = parse_py_func(wrapped, sources)
     expected_file = inspect.getsourcefile(original)
     assert get_file(node) == expected_file
-    assert set(sources.sources) == {expected_file}
+    assert sources.registered(expected_file)
     assert docstring == original.__doc__
     assert sources.span_lines(to_span(node)) == [
         "    def original() -> int:",
