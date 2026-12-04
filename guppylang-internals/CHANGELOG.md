@@ -1,5 +1,63 @@
 # Changelog
 
+## [1.2.5](https://github.com/Quantinuum/guppylang/compare/guppylang-internals-v1.2.4...guppylang-internals-v1.2.5) (2026-12-03)
+
+
+### Bug Fixes
+
+* Overload resolution involving structs in comptime (#2621)([1de704c](https://github.com/Quantinuum/guppylang/commit/1de704c6298f4fc6c6e939817281c76cf5187e34))
+
+## [1.2.4](https://github.com/Quantinuum/guppylang/compare/guppylang-internals-v1.2.3...guppylang-internals-v1.2.4) (2026-11-30)
+
+
+### Bug Fixes
+
+* Prohibit require in structs and declare in protocols (#2602)([37d5bf1](https://github.com/Quantinuum/guppylang/commit/37d5bf12b13db89498f21e02a5d0e20f8d348959))
+* Coerce values from explicit comptime expressions (#2596)([f7473ce](https://github.com/Quantinuum/guppylang/commit/f7473ce8f48fb5cb488e5b45eefe45fb0eef03a2))
+* Respect user provided link name on comptime functions (#2593)([9b266fd](https://github.com/Quantinuum/guppylang/commit/9b266fd50bf70a9e6b3d3f5b601114223b5485bd))
+* Compile and lower comptime functions with fully qualified names (#2592)([cff4ab1](https://github.com/Quantinuum/guppylang/commit/cff4ab1c77281eabeaab8b7e9af730451b1b0b29))
+
+## [1.2.3](https://github.com/Quantinuum/guppylang/compare/guppylang-internals-v1.2.2...guppylang-internals-v1.2.3) (2026-11-26)
+
+
+### Bug Fixes
+
+* Use the unwrapped function for source-file lookup (#2585)([529da1b](https://github.com/Quantinuum/guppylang/commit/529da1bc2b87b9f4d8502ec20320ef8b6cfb9a03))
+* Add order edges for panic effects to all array accesses (#2584)([5865766](https://github.com/Quantinuum/guppylang/commit/58657660c9c4345a9d71c0ab244d1f88500bbe0a))
+* Coerce values assigned to struct fields (#2580)([a314f19](https://github.com/Quantinuum/guppylang/commit/a314f19d891ae65eccd7cf1adc5996a8c3d113df))
+
+## [1.2.2](https://github.com/Quantinuum/guppylang/compare/guppylang-internals-v1.2.1...guppylang-internals-v1.2.2) (2026-11-20)
+
+
+### Bug Fixes
+
+* Ensure that call graph is not overwritten during checking (#2559)([ed85d0a](https://github.com/Quantinuum/guppylang/commit/ed85d0a667af41acfd09fdcf24c2252a725aee1b))
+
+## [1.2.1](https://github.com/Quantinuum/guppylang/compare/guppylang-internals-v1.2.0...guppylang-internals-v1.2.1) (2026-11-11)
+
+
+### Bug Fixes
+
+* Raise minimum `tket` version to 0.15.15  (#2526)([cf2336b](https://github.com/Quantinuum/guppylang/commit/cf2336b3a69ccfedac1a5065fe7e70b722307e4e))
+* Ignore docstrings in guppy.unitary classes (#2524)([425437c](https://github.com/Quantinuum/guppylang/commit/425437caeb8856da12e33c982f624ebbc536d066))
+* Reject whole-value uses of mixed quantum/classical structs and tuples under dagger (#2523)([02544e0](https://github.com/Quantinuum/guppylang/commit/02544e0496732e4b5ef404cb699aa8e5879dd046))
+* Fix linearity checking of struct and tuple fields in control blocks (#2510)([d4870c4](https://github.com/Quantinuum/guppylang/commit/d4870c4b6f371fc523f6690a6bc9b1e3a3b83ec8))
+* Detect qubits in struct and enum fields (#2509)([74ea66a](https://github.com/Quantinuum/guppylang/commit/74ea66a9038eb3f4d6611b9a276f8f43b2fe5f35))
+
+## [1.2.0](https://github.com/Quantinuum/guppylang/compare/guppylang-internals-v1.2.0-rc0...guppylang-internals-v1.2.0) (2026-10-26)
+
+
+### Bug Fixes
+
+* Avoid retaining the entire call stack when storing frames for compilation stage (#2458)([7aa5f25](https://github.com/Quantinuum/guppylang/commit/7aa5f25a643605abaa1ca8f8e2470069a09375e0))
+
+
+### Features
+
+* Add loading edges in the callgraph (#2448)([b2d07cf](https://github.com/Quantinuum/guppylang/commit/b2d07cf83a299fa03f677bc3ba2163fe80545bbf))
+
+## [1.2.0-rc0](https://github.com/Quantinuum/guppylang/compare/guppylang-internals-v1.1.3...guppylang-internals-v1.2.0-rc0) (2026-10-21)
+
 ## [1.2.4](https://github.com/Quantinuum/guppylang/compare/guppylang-internals-v1.2.3...guppylang-internals-v1.2.4) (2026-11-30)
 
 
