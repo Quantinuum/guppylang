@@ -9,6 +9,7 @@ def identity(value: T) -> T:
     return value
 
 
+# Predict link name the `int` variant of `identity` will have
 @guppy
 @link_name(f"{__name__}.identity$int")
 def explicit() -> int:
