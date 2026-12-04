@@ -9,6 +9,7 @@ from guppylang_internals.checker.errors.type_errors import (
     FirstArgNotProtocol,
     ProtocolMemberMissing,
     SignatureDoesntMatchProto,
+    UnitaryFlagMismatchHint,
 )
 from guppylang_internals.definition.common import DefId
 from guppylang_internals.definition.protocol import CheckedProtocolDef
@@ -189,13 +190,28 @@ def check_protocol_member_implemented(
     # Make type variables in implementation signature existential for unification.
     impl_sig, ex_impl_vars = func.ty.unquantified()
     # Make parameters in protocol signature unbound for unification.
-    proto_sig = FunctionType(proto_sig.inputs, proto_sig.output, params=[])
+    proto_sig = FunctionType(
+        proto_sig.inputs,
+        proto_sig.output,
+        unitary_flags=proto_sig.unitary_flags,
+        params=[],
+    )
     # Try to unify both signatures.
     subst = unify(proto_sig, impl_sig, subst)
     if subst is None:
         err = SignatureDoesntMatchProto(loc, name)
         err.add_sub_diagnostic(
             SignatureDoesntMatchProto.SigMismatch(None, protocol, proto_sig, impl_sig)
+        )
+        raise GuppyError(err)
+    # The implementation must provide (at least) the unitary flags required by the
+    # protocol member.
+    if proto_sig.unitary_flags not in func.ty.unitary_flags:
+        err = DoesntImplementProtocol(loc, str(ty), protocol_def.name)
+        err.add_sub_diagnostic(
+            UnitaryFlagMismatchHint(
+                None, proto_sig.unitary_flags, func.ty.unitary_flags, func.name
+            )
         )
         raise GuppyError(err)
     if any(x not in subst for x in ex_impl_vars):

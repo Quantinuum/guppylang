@@ -495,6 +495,25 @@ class GuppyStructObject(DunderMixin):
             raise AttributeError(err)
 
     @hide_trace
+    def __getitem__(self, item: Any) -> Any:
+        func = ENGINE.get_instance_func(self._ty, "__getitem__")
+        if func is None:
+            raise GuppyComptimeError(
+                f"Expression of struct type `{self._ty}` is not subscriptable"
+            )
+        return TracingDefMixin(func)(self, item)
+
+    @hide_trace
+    def __setitem__(self, item: Any, value: Any) -> None:
+        func = ENGINE.get_instance_func(self._ty, "__setitem__")
+        if func is None:
+            raise GuppyComptimeError(
+                f"Expression of struct type `{self._ty}` does not support item "
+                "assignment"
+            )
+        TracingDefMixin(func)(self, item, value)
+
+    @hide_trace
     def __iter__(self) -> Any:
         # Abstract Guppy objects are not iterable from Python since our iterator
         # protocol doesn't work during tracing.

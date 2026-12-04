@@ -86,6 +86,7 @@ class RawTracedFunctionDef(ParsableDef, UserProvidedLinkName):
             ty,
             python_func=py_func,
             link_name=link_name,
+            preserve_link_name=self._user_set_link_name is not None,
             unitary_flags=self.unitary_flags,
             is_static=is_static,
             metadata=self.metadata,
@@ -98,6 +99,7 @@ class TracedFunctionDef(CallableDef, CheckableGenericDef):
     python_func: PyFunc
     link_name: str
 
+    preserve_link_name: bool = field(default=False, kw_only=True)
     unitary_flags: UnitaryFlags = field(default=UnitaryFlags.NoFlags, kw_only=True)
     metadata: FunctionMetadata | None = field(default=None, kw_only=True)
 
@@ -135,6 +137,7 @@ class TracedFunctionDef(CallableDef, CheckableGenericDef):
             trace=trace,
             python_func=self.python_func,
             link_name=self.link_name,
+            preserve_link_name=self.preserve_link_name,
             unitary_flags=self.unitary_flags,
             is_static=self.is_static,
             metadata=self.metadata,
@@ -177,8 +180,18 @@ class TracedMonoFunctionDef(TracedFunctionDef, CompilableDef):
         `CompiledFunctionDef.compile_inner()`.
         """
         func_type = self.ty.to_hugr_poly(ctx)
+        link_name = monomorphized_link_name(self.link_name, self.inst)
+        # Preserve explicit names only for non-generic functions. Generic functions
+        # may suffer from unwanted name collisions, e.g. with two distinct `Callable`
+        # type arguments with the same signature for the same parameter (due to the
+        # signature being used in the monomorphised link name).
+        # TODO: Until the naming schema is improved, resolve the collisions post hoc.
+        if self.preserve_link_name and not self.inst:
+            ctx.register_link_name(link_name)
+        else:
+            link_name = ctx.register_and_mangle_link_name(link_name)
         func_def = module.module_root_builder().define_function(
-            monomorphized_link_name(self.link_name, self.inst),
+            link_name,
             func_type.body.input,
             func_type.body.output,
             func_type.params,
@@ -202,6 +215,7 @@ class TracedMonoFunctionDef(TracedFunctionDef, CompilableDef):
             func_def=func_def,
             effects=ctx.effects[(self.id, self.inst)],
             link_name=self.link_name,
+            preserve_link_name=self.preserve_link_name,
             unitary_flags=self.unitary_flags,
             is_static=self.is_static,
             metadata=self.metadata,
