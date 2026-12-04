@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "$FILE", line 11, in <module>
+    sqrt.compile()
+  File "$FILE", line 8, in sqrt
+    return math.sqrt(n)
+guppylang_internals.error.GuppyComptimeError: Can't convert a dynamic Guppy value of type `int` into a Python `float` since its concrete value is not known at comptime. If the value should be known at compile time, mark the function argument with `@comptime` (for example `x: int @ comptime`). Otherwise, use Guppy functions to work with the value.

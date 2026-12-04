@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "$FILE", line 9, in <module>
+    format_decimal.compile()
+  File "$FILE", line 6, in format_decimal
+    return "%d" % n  # noqa: UP031
+guppylang_internals.error.GuppyComptimeError: Can't convert a dynamic Guppy value of type `int` into a Python `int` since its concrete value is not known at comptime. If the value should be known at compile time, mark the function argument with `@comptime` (for example `x: int @ comptime`). Otherwise, use Guppy functions to work with the value.
