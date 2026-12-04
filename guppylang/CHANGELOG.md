@@ -14,6 +14,13 @@ This changelog documents user-facing changes to the Guppy language excluding cha
 
 As of version `1.0.0`, the Guppy language is considered stable. An extended changelog for this version can be found [here](#101-2026-08-03).
 
+## [1.2.5](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.2.4...guppylang-v1.2.5) (2026-12-03)
+
+
+### Bug Fixes
+
+* Overload resolution involving structs in comptime (#2621)([1de704c](https://github.com/Quantinuum/guppylang/commit/1de704c6298f4fc6c6e939817281c76cf5187e34))
+
 ## [1.2.4](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.2.3...guppylang-v1.2.4) (2026-11-30)
 
 
