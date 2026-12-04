@@ -47,6 +47,13 @@ As of version `1.0.0`, the Guppy language is considered stable. An extended chan
 * Add optimization to `GuppyLibrary` compilation (#2422)([ccfce5d](https://github.com/Quantinuum/guppylang/commit/ccfce5d120f2b00666a651dcc140f58a9434cc24))
 * `random_advance` method for native Guppy RNG (#2442)([204c1a1](https://github.com/Quantinuum/guppylang/commit/204c1a189ae59be1447b03c735998d107a4b915a))
 
+## [1.2.5](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.2.4...guppylang-v1.2.5) (2026-12-03)
+
+
+### Bug Fixes
+
+* Overload resolution involving structs in comptime (#2621)([1de704c](https://github.com/Quantinuum/guppylang/commit/1de704c6298f4fc6c6e939817281c76cf5187e34))
+
 ## [1.2.4](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.2.3...guppylang-v1.2.4) (2026-11-30)
 
 
