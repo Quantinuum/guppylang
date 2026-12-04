@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 from hugr.build.dfg import DefinitionBuilder, OpVar
 
-from guppylang_internals.diagnostic import Fatal
+from guppylang_internals.diagnostic import Fatal, Help
 from guppylang_internals.span import SourceMap
 
 if TYPE_CHECKING:
@@ -199,6 +199,20 @@ class UnknownSourceError(Fatal):
         "Unable to look up the source code for Python object `{obj}`"
     )
     obj: object
+
+
+@dataclass(frozen=True)
+class DuplicateLinkNameError(Fatal):
+    title: ClassVar[str] = "Duplicate function link name"
+    message: ClassVar[str] = "Link name `{name}` is used multiple times."
+    name: str
+
+    @dataclass(frozen=True)
+    class Suggestion(Help):
+        message: ClassVar[str] = (
+            "Choose a different name in `@link_name` so that each function has a "
+            "unique link name."
+        )
 
 
 @dataclass(frozen=True)
