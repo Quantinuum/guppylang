@@ -373,6 +373,20 @@ class _Guppy:
                 def ctrl_daggered[n: nat](q: qubit,
                                   controls: array[qubit, n]) -> None: ...
 
+                @guppy
+                def powered(q: qubit, exponent: nat) -> None: ...
+
+                @guppy
+                def power_daggered(q: qubit, exponent: nat) -> None: ...
+
+                @guppy
+                def ctrl_powered[n: nat](q: qubit, controls: array[qubit, n],
+                                         exponent: nat) -> None: ...
+
+                @guppy
+                def ctrl_power_daggered[n: nat](q: qubit,
+                    controls: array[qubit, n], exponent: nat) -> None: ...
+
             @guppy
             def main(q: qubit) -> None:
                 # myGate can be used as a function
@@ -381,6 +395,12 @@ class _Guppy:
                 with dagger:
                     myGate(q) # using the `myGate.daggered` implementation
 
+        Every class must define ``__call__``. A custom ``daggered`` method has the
+        same signature as ``__call__``. The ``controlled`` and ``ctrl_daggered``
+        methods append a control parameter of type ``array[qubit, n]``, where
+        ``n`` is a fresh ``nat`` type parameter. Power methods match ``__call__``,
+        with a control array for controlled variants and a final runtime ``nat``
+        exponent.
         """
         _check_there_are_no_kwargs(kwargs)
         call_guppy_def = _get_unitary_call_def(cls)
@@ -422,6 +442,15 @@ class _Guppy:
             controlled=custom_modified_definitions.get(CustomModifierKind.CONTROLLED),
             ctrl_daggered=custom_modified_definitions.get(
                 CustomModifierKind.CTRL_DAGGERED
+            ),
+            power_daggered=custom_modified_definitions.get(
+                CustomModifierKind.POWER_DAGGERED
+            ),
+            ctrl_powered=custom_modified_definitions.get(
+                CustomModifierKind.CTRL_POWERED
+            ),
+            ctrl_power_daggered=custom_modified_definitions.get(
+                CustomModifierKind.CTRL_POWER_DAGGERED
             ),
             definition_span=class_header_span(definition_span),
         )
@@ -954,9 +983,13 @@ def _get_unitary_call_def(cls: object) -> GuppyDefinition:
 def _set_unitary_metadata(
     metadata: FunctionMetadata,
     *,
+    # todo: pack all these fields into a structure
     daggered: RawFunctionDef | None,
     controlled: RawFunctionDef | None,
     ctrl_daggered: RawFunctionDef | None,
+    power_daggered: RawFunctionDef | None,
+    ctrl_powered: RawFunctionDef | None,
+    ctrl_power_daggered: RawFunctionDef | None,
     definition_span: Span,
 ) -> UnitaryFlags:
     """Set unitary metadata based on the available custom implementations:
@@ -964,7 +997,8 @@ def _set_unitary_metadata(
     - `controlled`: The custom implementation of `controlled`, None if absent.
     - `ctrl_daggered`: The custom implementation of `ctrl_daggered`, None if absent.
 
-    We also check that the combination of custom implementations is valid.
+    Powered variants require the corresponding base implementation or flags,
+    and the combination of custom implementations must be valid.
     """
     flags = UnitaryFlags(metadata.get_unitary_flags() or UnitaryFlags.NoFlags.value)
     check_modified_def_combinations(
@@ -973,6 +1007,9 @@ def _set_unitary_metadata(
         has_daggered=daggered is not None,
         has_controlled=controlled is not None,
         has_ctrl_daggered=ctrl_daggered is not None,
+        has_power_daggered=power_daggered is not None,
+        has_ctrl_powered=ctrl_powered is not None,
+        has_ctrl_power_daggered=ctrl_power_daggered is not None,
     )
 
     if daggered is not None:
