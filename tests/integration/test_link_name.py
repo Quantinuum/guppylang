@@ -20,16 +20,16 @@ def qualifier(request) -> str:
     return f"{tmp.__module__}.{request.node.originalname}"
 
 
-def _func_names(package: Package) -> set[str]:
+def _func_names(package: Package) -> list[str]:
     hugr = package.modules[0]
 
-    return {
+    return [
         n.op.f_name for n in hugr.values() if isinstance(n.op, (FuncDefn, FuncDecl))
-    }
+    ]
 
 
 def _func_names_excluding_main(package: Package, qualifier: str) -> set[str]:
-    func_names = _func_names(package)
+    func_names = set(_func_names(package))
     try:
         func_names.remove(f"{qualifier}.<locals>.main")
     except KeyError:
@@ -44,9 +44,7 @@ def _func_names_excluding_main_and_withblocks(
     package: Package, qualifier: str
 ) -> set[str]:
     func_names = _func_names_excluding_main(package, qualifier)
-    with_block_pattern = re.compile(
-        rf"{re.escape(qualifier)}\.<locals>\.main\.__WithBlock__\d+"
-    )
+    with_block_pattern = re.compile(r"__WithBlock__(?:#\d+)?")
     with_block_names = {
         name for name in func_names if with_block_pattern.fullmatch(name)
     }
@@ -71,8 +69,8 @@ def test_func_link_name_annotated():
     @link_name("some.other.qualified.name")
     def main_dec() -> None: ...
 
-    assert _func_names(main_def.compile()) == {"some.qualified.name"}
-    assert _func_names(main_dec.compile()) == {"some.other.qualified.name"}
+    assert _func_names(main_def.compile()) == ["some.qualified.name"]
+    assert _func_names(main_dec.compile()) == ["some.other.qualified.name"]
 
 
 def test_func_link_name_inferred(qualifier):
@@ -85,8 +83,8 @@ def test_func_link_name_inferred(qualifier):
     @guppy.declare
     def crazy_dec() -> None: ...
 
-    assert _func_names(crazy_def.compile()) == {f"{qualifier}.<locals>.crazy_def"}
-    assert _func_names(crazy_dec.compile()) == {f"{qualifier}.<locals>.crazy_dec"}
+    assert _func_names(crazy_def.compile()) == [f"{qualifier}.<locals>.crazy_def"]
+    assert _func_names(crazy_dec.compile()) == [f"{qualifier}.<locals>.crazy_dec"]
 
 
 def test_struct_member_link_name_annotated(qualifier):
@@ -508,3 +506,115 @@ def test_comptime_respects_user_link_name(qualifier):
     prefix = "totally_qualified_override_name"
     assert f"{prefix}$2" in names
     assert f"{prefix}$3" in names
+
+
+def test_nested_names_are_unique_and_stable(qualifier):
+    from collections.abc import Callable
+
+    @guppy
+    def invoke[F: Callable[[], int]](f: F) -> int:
+        return f()
+
+    @guppy
+    @link_name("explicit")
+    def explicit() -> int:
+        return 3
+
+    @guppy
+    def main() -> int:
+        result = explicit()
+
+        def step() -> int:
+            return 1
+
+        first = step
+
+        def step() -> int:
+            return 2
+
+        return invoke(first) + invoke(step) + result
+
+    package = main.with_minimal_opt().compile()
+    assert sorted(_func_names(package)) == sorted(
+        [
+            f"{qualifier}.<locals>.main",
+            f"{qualifier}.<locals>.invoke$def step() -> int",
+            f"{qualifier}.<locals>.invoke$def step() -> int#1",
+            "step",
+            "step#1",
+            "explicit",
+        ]
+    )
+    # Check that recompilation produces the same HUGR, including function names,
+    # even after compiling a function that was already compiled.
+    explicit.compile_function()
+    assert (
+        main.with_minimal_opt().compile().modules[0].to_str()
+        == package.modules[0].to_str()
+    )
+
+
+@pytest.mark.parametrize("decorator", [guppy, guppy.comptime])
+def test_specialized_explicit_link_names_are_unique(decorator):
+    from collections.abc import Callable
+
+    def make_callback(value: int):
+        @guppy.comptime
+        def callback() -> int:
+            return value
+
+        return callback
+
+    first = make_callback(1)
+    second = make_callback(2)
+
+    @decorator
+    @link_name("invoke")
+    def invoke[F: Callable[[], int]](f: F) -> int:
+        return 0
+
+    @guppy
+    def main() -> int:
+        return invoke(first) + invoke(second)
+
+    names = [
+        name
+        for name in _func_names(main.with_minimal_opt().compile())
+        if name.startswith("invoke$")
+    ]
+    assert sorted(names) == [
+        "invoke$def callback() -> int",
+        "invoke$def callback() -> int#1",
+    ]
+
+
+@pytest.mark.parametrize("import_method", ["pytket", "load_pytket"])
+def test_pytket_circuit_names_are_unique(import_method, validate):
+    from pytket import Circuit
+
+    first_circuit = Circuit(1, name="my_name").H(0)
+    second_circuit = Circuit(1, name="my_name").X(0)
+
+    if import_method == "pytket":
+
+        @guppy.pytket(first_circuit)
+        def first(q: qubit) -> None: ...
+
+        @guppy.pytket(second_circuit)
+        def second(q: qubit) -> None: ...
+
+    else:
+        first = guppy.load_pytket("first", first_circuit, use_arrays=False)
+        second = guppy.load_pytket("second", second_circuit, use_arrays=False)
+
+    @guppy
+    def main(q: qubit) -> None:
+        first(q)
+        second(q)
+
+    package = main.with_minimal_opt().compile_function()
+    names = _func_names(package)
+    assert "my_name" in names
+    assert "my_name#1" in names
+    assert len(names) == len(set(names))
+    validate(package)
