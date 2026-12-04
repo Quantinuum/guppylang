@@ -827,7 +827,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "hugr", git = "https://github.com/quantinuum/hugr?subdirectory=hugr-py&rev=3a3722c54ff58da0f864b5d8df4e0f936e67bc3d" },
+    { name = "hugr", git = "https://github.com/quantinuum/hugr?subdirectory=hugr-py&rev=86f646a9f1d1154ae5d1f71354a5e47071349255" },
     { name = "networkx", specifier = ">=3.4.2" },
     { name = "pytket", specifier = ">=2.18.1" },
     { name = "tket", extras = ["pytket"], specifier = "~=0.15.16" },
@@ -838,8 +838,8 @@ requires-dist = [
 
 [[package]]
 name = "hugr"
-version = "0.18.8"
-source = { git = "https://github.com/quantinuum/hugr?subdirectory=hugr-py&rev=3a3722c54ff58da0f864b5d8df4e0f936e67bc3d#3a3722c54ff58da0f864b5d8df4e0f936e67bc3d" }
+version = "0.18.9"
+source = { git = "https://github.com/quantinuum/hugr?subdirectory=hugr-py&rev=86f646a9f1d1154ae5d1f71354a5e47071349255#86f646a9f1d1154ae5d1f71354a5e47071349255" }
 dependencies = [
     { name = "graphviz" },
     { name = "pydantic" },
