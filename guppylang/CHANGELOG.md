@@ -14,6 +14,13 @@ This changelog documents user-facing changes to the Guppy language excluding cha
 
 As of version `1.0.0`, the Guppy language is considered stable. An extended changelog for this version can be found [here](#101-2026-08-03).
 
+## [1.3.0-rc1](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.3.0-rc0...guppylang-v1.3.0-rc1) (2026-12-04)
+
+
+### Bug Fixes
+
+* Weakly order panics between integer divisions with effects (#2613)([4f7a786](https://github.com/Quantinuum/guppylang/commit/4f7a786c57ac6d0f292e1590bb575528cee98178))
+
 ## [1.3.0-rc0](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.2.4...guppylang-v1.3.0-rc0) (2026-11-30)
 
 
