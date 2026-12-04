@@ -7,7 +7,7 @@ from types import FrameType
 from typing import TYPE_CHECKING, ClassVar, TypeGuard, TypeVar
 
 from guppylang_internals.ast_util import AstNode, annotate_location, parse_source
-from guppylang_internals.checker.core import Globals
+from guppylang_internals.checker.core import Globals, PythonObject
 from guppylang_internals.checker.errors.generic import (
     ExpectedError,
     UnsupportedError,
@@ -378,6 +378,7 @@ def params_from_ast(nodes: Sequence[ast.expr], globals: Globals) -> list[Paramet
     params: list[Parameter] = []
     params_set: set[DefId] = set()
     for node in nodes:
+        err = ExpectedError(node, "a type parameter")
         if isinstance(node, ast.Name) and node.id in globals:
             defn = globals[node.id]
             if isinstance(defn, ParamDef):
@@ -386,15 +387,11 @@ def params_from_ast(nodes: Sequence[ast.expr], globals: Globals) -> list[Paramet
                 params.append(defn.to_param(len(params)))
                 params_set.add(defn.id)
                 continue
-        err = ExpectedError(node, "a type parameter")
-        if isinstance(node, ast.Name):
-            if node.id in globals.f_locals:
-                value = globals.f_locals[node.id]
-            else:
-                value = globals.f_globals.get(node.id)
-            if isinstance(value, TypeVar):
+            elif isinstance(defn, PythonObject) and isinstance(defn.obj, TypeVar):
                 err.add_sub_diagnostic(
-                    IllegalPythonTypeArgError.UseGuppyTypeVar(None, value.__name__)
+                    IllegalPythonTypeArgError.UseTypeParamSyntax(
+                        None, defn.obj.__name__
+                    )
                 )
         raise GuppyError(err)
     return params

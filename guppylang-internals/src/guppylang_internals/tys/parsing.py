@@ -224,7 +224,7 @@ def check_comptime_value(v: Any, node: AstNode) -> Argument:
         if isinstance(v, TypeVar):
             # Users coming from Python may try to use a regular `typing.TypeVar`
             err.add_sub_diagnostic(
-                IllegalPythonTypeArgError.UseGuppyTypeVar(None, v.__name__)
+                IllegalPythonTypeArgError.UseTypeParamSyntax(None, v.__name__)
             )
         raise GuppyError(err)
 

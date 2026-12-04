@@ -50,11 +50,12 @@ class IllegalPythonTypeArgError(Error):
     obj: object
 
     @dataclass(frozen=True)
-    class UseGuppyTypeVar(Help):
+    class UseTypeParamSyntax(Help):
         message: ClassVar[str] = (
-            'Guppy type variables must be declared with `guppy.type_var("{name}")` '
-            '(or `guppy.nat_var("{name}")` for a natural number) instead of '
-            "`typing.TypeVar`"
+            "Declare Guppy type variables with Python 3.12 type parameter syntax "
+            "instead of `typing.TypeVar`, for example `def foo[{name}](...)` or "
+            "`class MyStruct[{name}]` (`[{name}: nat]` for a natural number), see "
+            "https://peps.python.org/pep-0695/"
         )
         name: str
 

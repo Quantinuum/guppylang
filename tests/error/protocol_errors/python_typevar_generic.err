@@ -5,7 +5,9 @@ Error: Expected a type parameter (at $FILE:10:22)
 10 | class MyProto(Generic[X]):
    |                       ^ Expected a type parameter
 
-Help: Guppy type variables must be declared with `guppy.type_var("X")` (or
-`guppy.nat_var("X")` for a natural number) instead of `typing.TypeVar`
+Help: Declare Guppy type variables with Python 3.12 type parameter syntax
+instead of `typing.TypeVar`, for example `def foo[X](...)` or `class
+MyStruct[X]` (`[X: nat]` for a natural number), see
+https://peps.python.org/pep-0695/
 
 Guppy compilation failed due to 1 previous error
