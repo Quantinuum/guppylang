@@ -181,11 +181,11 @@ class TracedMonoFunctionDef(TracedFunctionDef, CompilableDef):
         """
         func_type = self.ty.to_hugr_poly(ctx)
         link_name = monomorphized_link_name(self.link_name, self.inst)
-        # Preserve explicit names only for non-generic functions. For generic ones,
-        # deduplicate anyway. Deduplication makes specialization names depend on
-        # compilation order. However, names of generic functions with callable arguments
-        # may already be unpredictable, since specialization names include the
-        # callable arguments' names.
+        # Preserve explicit names only for non-generic functions. Generic functions
+        # may suffer from unwanted name collisions, e.g. with two distinct `Callable`
+        # type arguments with the same signature for the same parameter (due to the
+        # signature being used in the monomorphised link name).
+        # TODO: Until the naming schema is improved, resolve the collisions post hoc.
         if self.preserve_link_name and not self.inst:
             ctx.register_link_name(link_name)
         else:
