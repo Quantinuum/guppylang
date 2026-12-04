@@ -1,0 +1,8 @@
+Error: Invalid expression (at $FILE:6:13)
+  | 
+4 | @guppy
+5 | def test() -> None:
+6 |     _value = comptime  # noqa: F821
+  |              ^^^^^^^^ `comptime` is a Guppy keyword and cannot be used as a value
+
+Guppy compilation failed due to 1 previous error

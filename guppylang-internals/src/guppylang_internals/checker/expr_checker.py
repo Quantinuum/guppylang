@@ -69,7 +69,9 @@ from guppylang_internals.checker.errors.comptime_errors import (
     UnsupportedPythonValueError,
 )
 from guppylang_internals.checker.errors.generic import (
+    GUPPY_KEYWORDS,
     ExpectedError,
+    KeywordAsValueError,
     UnexpectedError,
     UnsupportedError,
 )
@@ -717,6 +719,15 @@ class ExprSynthesizer(AstVisitor[tuple[ast.expr, Type]]):
                     if tyval := python_value_to_guppy(val, node):
                         ty, val = tyval
                         return with_loc(node, ast.Constant(value=val)), ty
+                    # The Python stand-ins for Guppy keywords (defined in
+                    # `guppylang.std.lang`) are not valid Guppy values. Other Python
+                    # objects that happen to share a keyword's name keep the generic
+                    # error below.
+                    if (
+                        name_id in GUPPY_KEYWORDS
+                        and getattr(val, "__module__", None) == "guppylang.std.lang"
+                    ):
+                        raise GuppyError(KeywordAsValueError(node, name_id))
                     raise GuppyError(UnsupportedPythonValueError(node, type(val)))
 
         raise InternalGuppyError(

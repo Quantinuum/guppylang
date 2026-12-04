@@ -1,0 +1,8 @@
+Error: Variable not defined (at $FILE:6:12)
+  | 
+4 | @guppy
+5 | def test() -> int:
+6 |     value = power
+  |             ^^^^^ `power` is not defined
+
+Guppy compilation failed due to 1 previous error

@@ -35,6 +35,16 @@ def test_implicit(validate):
     validate(foo.compile_function())
 
 
+def test_keyword_name_bound_to_python_value(validate):
+    power = 3
+
+    @guppy
+    def foo() -> int:
+        return power
+
+    validate(foo.compile_function())
+
+
 def test_implicit_int_to_float(validate):
     """A Python int variable in a float context coerces, rather than failing the
     int-typed hint."""

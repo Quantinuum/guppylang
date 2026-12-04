@@ -1,0 +1,8 @@
+Error: Invalid expression (at $FILE:7:17)
+  | 
+5 | def test(b: bool) -> None:
+6 |     if b:
+7 |         _value = control  # noqa: F821
+  |                  ^^^^^^^ `control` is a Guppy keyword and cannot be used as a value
+
+Guppy compilation failed due to 1 previous error

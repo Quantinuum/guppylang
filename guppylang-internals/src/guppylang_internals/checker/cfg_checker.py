@@ -22,6 +22,10 @@ from guppylang_internals.checker.core import (
     Place,
     Variable,
 )
+from guppylang_internals.checker.errors.generic import (
+    GUPPY_KEYWORDS,
+    KeywordAsValueError,
+)
 from guppylang_internals.checker.expr_checker import (
     ExprSynthesizer,
     coerces_to,
@@ -374,7 +378,14 @@ def check_bb(
                 and x not in globals
                 and x not in generic_args
             ):
-                raise GuppyError(VarNotDefinedError(use, x))
+                undefined_err: Error
+                # A local that shares a keyword's name but is read before it is
+                # assigned is an ordinary undefined variable.
+                if x in GUPPY_KEYWORDS and x not in cfg.assigned_somewhere:
+                    undefined_err = KeywordAsValueError(use, x)
+                else:
+                    undefined_err = VarNotDefinedError(use, x)
+                raise GuppyError(undefined_err)
 
     # We check that the block does not use defined variables that have been redefined
     # inside a modifier block
@@ -426,7 +437,12 @@ def check_bb(
                     raise GuppyError(err)
             # If x is not a local, then it must be a global or generic param
             elif x not in ctx.globals and x not in generic_args:
-                raise GuppyError(VarNotDefinedError(use_bb.vars.used[x], x))
+                use = use_bb.vars.used[x]
+                if x in GUPPY_KEYWORDS:
+                    err = KeywordAsValueError(use, x)
+                else:
+                    err = VarNotDefinedError(use, x)
+                raise GuppyError(err)
 
             # We also check that the variables assigned in a modifier block are not
             # in successor blocks
