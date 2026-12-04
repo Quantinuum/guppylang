@@ -38,6 +38,13 @@
 * Avoid generating redundant order edges where a weak effect is subsumed by its strong counterpart (#2590)([5729d36](https://github.com/Quantinuum/guppylang/commit/5729d36656bcfe5a7362be246bdb56ee92c502d2))
 * Select required CFG predecessor outputs for successors through basic blocks instead of conditionals (#2311)([57ef780](https://github.com/Quantinuum/guppylang/commit/57ef78030cb85686b923258ee654efc70bda2b6e))
 
+## [1.2.5](https://github.com/Quantinuum/guppylang/compare/guppylang-internals-v1.2.4...guppylang-internals-v1.2.5) (2026-12-03)
+
+
+### Bug Fixes
+
+* Overload resolution involving structs in comptime (#2621)([1de704c](https://github.com/Quantinuum/guppylang/commit/1de704c6298f4fc6c6e939817281c76cf5187e34))
+
 ## [1.2.4](https://github.com/Quantinuum/guppylang/compare/guppylang-internals-v1.2.3...guppylang-internals-v1.2.4) (2026-11-30)
 
 
