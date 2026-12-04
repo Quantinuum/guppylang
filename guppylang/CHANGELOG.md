@@ -16,10 +16,13 @@ As of version `1.0.0`, the Guppy language is considered stable. An extended chan
 
 ## [1.3.0-rc1](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.3.0-rc0...guppylang-v1.3.0-rc1) (2026-12-04)
 
+Note that in (#2652)([d8d001b](https://github.com/Quantinuum/guppylang/commit/d8d001b7eb12be302ec89d9960227a1c498efca9)), we discovered that a language pattern involving array subscript assignments with non-droppable types was unintentionally allowed at compile time, subsequently failing at runtime. This pattern was discouraged in the documentation (alternative patterns were promoted), but this is technically breaking to the compilation of some user programs. We recommend using `.take` / `.put` for reassigning array subscripts with non-droppable types.
 
 ### Bug Fixes
 
 * Weakly order panics between integer divisions with effects (#2613)([4f7a786](https://github.com/Quantinuum/guppylang/commit/4f7a786c57ac6d0f292e1590bb575528cee98178))
+* Detect linearity-violating array assignments at compile-time (#2652)([d8d001b](https://github.com/Quantinuum/guppylang/commit/d8d001b7eb12be302ec89d9960227a1c498efca9))
+* Support subscript access to structs at comptime (#2648)([6bb41b1](https://github.com/Quantinuum/guppylang/commit/6bb41b1f41d79c6c3bf130c0acf37e7bc1f1ff43))
 
 ## [1.3.0-rc0](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.2.4...guppylang-v1.3.0-rc0) (2026-11-30)
 
