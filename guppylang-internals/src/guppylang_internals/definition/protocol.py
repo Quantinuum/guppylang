@@ -74,13 +74,11 @@ class RawProtocolDef(ProtocolDef, ParsableDef):
 
     def parse(self, globals: "Globals", sources: SourceMap) -> "ParsedProtocolDef":
         """Parses the raw class object into an AST and checks that it is well-formed."""
-        from guppylang_internals.definition.struct import (
-            params_from_ast,
-            try_parse_generic_base,
-        )
+        from guppylang_internals.definition.struct import try_parse_generic_base
         from guppylang_internals.definition.util import (
             NonGuppyMethodError,
             RedundantParamsError,
+            params_from_ast,
             parse_py_class,
         )
         from guppylang_internals.engine import DEF_STORE
