@@ -64,3 +64,15 @@ def test_method_call(validate):
         return x.__add__(2)
 
     validate(foo.compile_function())
+
+
+def test_named_arguments(validate):
+    @guppy
+    def foo(x: int, y: bool) -> int:
+        return x if y else 0
+
+    @guppy
+    def main() -> int:
+        return foo(y=True, x=42) + foo(57, y=True) + foo(False, x=39)
+
+    validate(main.compile_function())
