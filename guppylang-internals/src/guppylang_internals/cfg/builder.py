@@ -56,6 +56,24 @@ def is_tmp_var(x: str) -> bool:
     return x.startswith("%tmp")
 
 
+def _has_single_call(body: list[ast.stmt]) -> bool:
+    """Accept a single direct call or a modifier chain candidate before CFG lowering.
+
+    Modifier chains are validated and merged later. Direct calls must contain no
+    additional calls, conditional expressions, or comprehensions.
+    """
+    match body:
+        case [ast.With()]:
+            return True
+        case [ast.Expr(value=ast.Call() as call)]:
+            nodes = list(ast.walk(call))
+        case _:
+            return False
+    return sum(isinstance(node, ast.Call) for node in nodes) == 1 and not any(
+        isinstance(node, (ast.IfExp, ast.comprehension)) for node in nodes
+    )
+
+
 class Jumps(NamedTuple):
     """Holds jump targets for return, continue, and break during CFG construction."""
 
@@ -389,6 +407,7 @@ class CFGBuilder(AstVisitor[BB | None]):
         else:
             original_ast_body = None
 
+        has_single_call = _has_single_call(node.body)
         cfg = CFGBuilder().build(
             node.body,
             True,
@@ -403,6 +422,7 @@ class CFGBuilder(AstVisitor[BB | None]):
             node.items[0].context_expr,
             accumulated_flags,
             original_ast_body,
+            has_single_call,
             **dict(ast.iter_fields(node)),
         )
 

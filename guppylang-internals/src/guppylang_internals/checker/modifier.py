@@ -49,16 +49,21 @@ class CustomModifierKind(Enum):
 
 @dataclass(frozen=True)
 class ModifierContext:
-    """Dagger and control modifiers active at a call site."""
+    """Modifiers active at a call site; power exponents remain runtime values."""
 
     daggered: bool = False
     control_sizes: tuple[int | Const, ...] = ()
+    powered: bool = False
+    #: Power may be dispatched to a custom method only for a single-call block.
+    has_single_call: bool = False
 
     def compose(self, inner: "ModifierContext") -> "ModifierContext":
         """Compose this modifier context with an inner context."""
         return ModifierContext(
             daggered=self.daggered ^ inner.daggered,
             control_sizes=(*self.control_sizes, *inner.control_sizes),
+            powered=self.powered or inner.powered,
+            has_single_call=(self.has_single_call and inner.has_single_call),
         )
 
     def concrete_control_count(self) -> int:
