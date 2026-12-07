@@ -38,9 +38,6 @@ jobs:
           python-version: 3.15
           enable-cache: true
 
-      - name: Install compiler SDK
-        uses: Quantinuum/hugrverse-env/install-hugrenv-action@e8b183a5a583c37ef20ec94b5eaf257e9616cddc
-
       - name: Set up bencher
         uses: bencherdev/bencher@main
 
