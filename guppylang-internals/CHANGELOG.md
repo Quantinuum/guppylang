@@ -1,5 +1,52 @@
 # Changelog
 
+## [1.3.0](https://github.com/Quantinuum/guppylang/compare/guppylang-internals-v1.3.0-rc1...guppylang-internals-v1.3.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* Detect linearity-violating array assignments at compile-time (#2652)
+
+### Bug Fixes
+
+* Generate unique function names during compilation (#2653)([10f2436](https://github.com/Quantinuum/guppylang/commit/10f24362f7253a732a518af02ca2948fcb0604ba))
+* Detect linearity-violating array assignments at compile-time (#2652)([d8d001b](https://github.com/Quantinuum/guppylang/commit/d8d001b7eb12be302ec89d9960227a1c498efca9))
+* Check unitary flags in protocols (#2651)([e23733c](https://github.com/Quantinuum/guppylang/commit/e23733c79b73ea3a4aec8ca23c86e19001473c66))
+* Report invalid comptime use after an earlier compilation (#2650)([a4390da](https://github.com/Quantinuum/guppylang/commit/a4390da0b09c3c881441c5d0cbb9ef31a311364d))
+* Support subscript access to structs at comptime (#2648)([6bb41b1](https://github.com/Quantinuum/guppylang/commit/6bb41b1f41d79c6c3bf130c0acf37e7bc1f1ff43))
+* Provide cleaner error when calling a callable struct with the wrong number of arguments (#2605)([ddadcc6](https://github.com/Quantinuum/guppylang/commit/ddadcc6dd51b63efb6f7de0826222aa5e0c3be47))
+* Restore outer custom call state after nested calls (#2606)([7f98c01](https://github.com/Quantinuum/guppylang/commit/7f98c0181e2ab052cd3533c989501e1c593aed8a))
+* Error on subscripting frozenarray in comptime (#2601)([79f2cd2](https://github.com/Quantinuum/guppylang/commit/79f2cd21175a5a899d32eb18c1224e573a081653))
+* Do not shorten comptime tuples when the type is shorter than the value (#2568)([2cbbccd](https://github.com/Quantinuum/guppylang/commit/2cbbccd4ab121595287d0c14e0ad197ec0dc7d3d))
+* Reject using overloads as higher-order values during checking (#2534)([37e72dc](https://github.com/Quantinuum/guppylang/commit/37e72dcfbbf0423ec52bea72439d25d12d3e6555))
+* Check nested modifier arguments in the enclosing unitary context (#2506)([aef9042](https://github.com/Quantinuum/guppylang/commit/aef90420cc4d4c5facf44dfdf6f075f36388a484))
+* Freeze Python lists before passing them to Guppy (#2541)([d337326](https://github.com/Quantinuum/guppylang/commit/d33732677b26f7ce291147f48a08d7b80457b07c))
+* @guppy.overload for struct dunder methods (#2439)([ba62d21](https://github.com/Quantinuum/guppylang/commit/ba62d217f3f3cbb7b0f369ae5c56a45e66800de8))
+* Restrict `empty_array` to non-copyable types (#2527)([9a91a13](https://github.com/Quantinuum/guppylang/commit/9a91a13729c7c6d5632b790f8c4f7ce26130526c))
+* Release custom call checker contexts after use (#2537)([ef5ee10](https://github.com/Quantinuum/guppylang/commit/ef5ee10a5f8057c9cdbca0979b3852a68c0481e4))
+* Support combined callable modifier bounds (#2447)([290beb2](https://github.com/Quantinuum/guppylang/commit/290beb2a1cb6dd19bc29bc13f515c2116900ec91))
+
+
+### Code Refactoring
+
+* Make qubit finder exhaustive over type variants (#2507)([faafef7](https://github.com/Quantinuum/guppylang/commit/faafef7f1790fa44da9bb440ee874fce75db69e6))
+
+
+### Features
+
+* Explain which type parameter failed a Copy or Drop bound (#2599)([114134f](https://github.com/Quantinuum/guppylang/commit/114134faf102d5a02f30543fb88b9b1ae4bba28d))
+* Add `global_phase` method (#2228)([768fbdd](https://github.com/Quantinuum/guppylang/commit/768fbdd3931ee00ab789b89174fe78c9a47d6a3e))
+* Enable `power` modifier (#2550)([4cf704e](https://github.com/Quantinuum/guppylang/commit/4cf704e795d2ef9187a95ac8ebd9abe3fd6fdceb))
+* Check protocols on struct (#2556)([efe6151](https://github.com/Quantinuum/guppylang/commit/efe61515f6852efaca18f30287d204203f045601))
+* Treat types implementing `__call__` as `Callable` (#2549)([2a950bb](https://github.com/Quantinuum/guppylang/commit/2a950bbb9fe0806ae5ed25150254f4b284283a12))
+* Add rich diagnostics for recursive type definitions (#2467)([3bf2558](https://github.com/Quantinuum/guppylang/commit/3bf255894378515ec2d35e9692a102f29198d2b1))
+
+
+### Performance Improvements
+
+* Avoid generating redundant order edges where a weak effect is subsumed by its strong counterpart (#2590)([5729d36](https://github.com/Quantinuum/guppylang/commit/5729d36656bcfe5a7362be246bdb56ee92c502d2))
+* Select required CFG predecessor outputs for successors through basic blocks instead of conditionals (#2311)([57ef780](https://github.com/Quantinuum/guppylang/commit/57ef78030cb85686b923258ee654efc70bda2b6e))
+
 ## [1.3.0-rc1](https://github.com/Quantinuum/guppylang/compare/guppylang-internals-v1.3.0-rc0...guppylang-internals-v1.3.0-rc1) (2026-12-04)
 
 
