@@ -806,7 +806,7 @@ requires-dist = [
     { name = "guppylang-internals", editable = "guppylang-internals" },
     { name = "numpy", specifier = ">=2.2.6,<3" },
     { name = "pytket", specifier = ">=2.7.0" },
-    { name = "selene-hugr-qis-compiler", git = "https://github.com/Quantinuum/tket2?subdirectory=tket%2Fqis-compiler&rev=586bfff9c1e3a1195cb93ad99390e277078d7fa7" },
+    { name = "selene-hugr-qis-compiler", specifier = "~=0.5.4" },
     { name = "selene-sim", specifier = "~=0.3.5" },
     { name = "tqdm", specifier = ">=4.70.0" },
 ]
@@ -830,8 +830,8 @@ requires-dist = [
     { name = "hugr", specifier = "~=0.18.9" },
     { name = "networkx", specifier = ">=3.4.2" },
     { name = "pytket", specifier = ">=2.18.1" },
-    { name = "tket", extras = ["pytket"], git = "https://github.com/Quantinuum/tket2?subdirectory=tket%2Ftket-py&rev=586bfff9c1e3a1195cb93ad99390e277078d7fa7" },
-    { name = "tket-exts", git = "https://github.com/Quantinuum/tket2?subdirectory=tket%2Ftket-exts&rev=586bfff9c1e3a1195cb93ad99390e277078d7fa7" },
+    { name = "tket", extras = ["pytket"], specifier = "~=0.15.18" },
+    { name = "tket-exts", specifier = "~=0.14.4" },
     { name = "typing-extensions", specifier = ">=4.9.0,<5" },
     { name = "wasmtime", specifier = ">=38.0,<48.1" },
 ]
@@ -2952,11 +2952,18 @@ wheels = [
 
 [[package]]
 name = "selene-hugr-qis-compiler"
-version = "0.5.3"
-source = { git = "https://github.com/Quantinuum/tket2?subdirectory=tket%2Fqis-compiler&rev=586bfff9c1e3a1195cb93ad99390e277078d7fa7#586bfff9c1e3a1195cb93ad99390e277078d7fa7" }
+version = "0.5.4"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "hugr" },
     { name = "typing-extensions" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c4/2c/01aa6b63b9ffb5ac20dc22398899c9d43a995e4e5333a6ec69b731b42ef9/selene_hugr_qis_compiler-0.5.4-cp310-abi3-macosx_15_0_arm64.whl", hash = "sha256:13f061682395f646971b24270331762cab66633795b5f30cab0c244f8f98baa4", size = 25386983, upload-time = "2026-12-07T11:36:17.722Z" },
+    { url = "https://files.pythonhosted.org/packages/e0/14/f65ccdacaec8e28bea3825f0d2b6048eb35994245cdaa8b26b3aca58df19/selene_hugr_qis_compiler-0.5.4-cp310-abi3-macosx_15_0_x86_64.whl", hash = "sha256:f65356802e34a0765fccbe065a59661a77e892e02654bfb5c68a7fbb5bfa6705", size = 27007932, upload-time = "2026-12-07T11:36:21.198Z" },
+    { url = "https://files.pythonhosted.org/packages/4e/c6/fbe297864d5508ff62dd1ad55fa7b9895b8d3b147bf683874a49e9651bea/selene_hugr_qis_compiler-0.5.4-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:6d58d23d82ee99ea21a1d6a4ec4e80be486f435ca0aa9b4c707ebdcad32d58a0", size = 34491050, upload-time = "2026-12-07T11:36:24.68Z" },
+    { url = "https://files.pythonhosted.org/packages/50/74/db56bc6260f9c6f027966b37d60c4ff539dd49f8972a0331ae7726024c43/selene_hugr_qis_compiler-0.5.4-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:fa150119a0c54be748b9db263b82dadf35a76a1d2f9fcefb6df999ff3d34efa6", size = 35265989, upload-time = "2026-12-07T11:36:27.863Z" },
+    { url = "https://files.pythonhosted.org/packages/4c/c2/cae4197b983294b31b8414bd6d4a2a2242e235271480971a3e0b93dd9e33/selene_hugr_qis_compiler-0.5.4-cp310-abi3-win_amd64.whl", hash = "sha256:bcb2c2046f8a5a60b0e81d73ea0e514f0765aa07b566ffa1e6f2bd412f28ac45", size = 25478278, upload-time = "2026-12-07T11:36:31.128Z" },
 ]
 
 [[package]]
@@ -3189,12 +3196,20 @@ wheels = [
 
 [[package]]
 name = "tket"
-version = "0.15.16"
-source = { git = "https://github.com/Quantinuum/tket2?subdirectory=tket%2Ftket-py&rev=586bfff9c1e3a1195cb93ad99390e277078d7fa7#586bfff9c1e3a1195cb93ad99390e277078d7fa7" }
+version = "0.15.18"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "hugr" },
     { name = "tket-eccs" },
     { name = "tket-exts" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/c8/5a/c4cc4c26e41c8c9be1fd2d382419510e78362b7da7531074e8bb27eeb2b4/tket-0.15.18.tar.gz", hash = "sha256:063fd3fcf0247e0985a54a35462399ca095ad5059c1cdc2d82c552b88d80b63e", size = 918605, upload-time = "2026-12-04T17:35:05.355Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/25/07/176cc9613a6a63f5c8132f115b5f20534720beaec8cb95b8f0092b563a17/tket-0.15.18-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:a30431121ca5d4bac78a5931327a8efae7667c923c34fc467d1ab6aa5cb34846", size = 12141109, upload-time = "2026-12-04T17:34:52.11Z" },
+    { url = "https://files.pythonhosted.org/packages/c4/4b/10a5525d4f6c1d5488714d3b7ea2ce1f06a1dbe458f085466b2da68cbe52/tket-0.15.18-cp310-abi3-macosx_11_0_x86_64.whl", hash = "sha256:c44cfac819424e7b97c8ff7f201c2480b11bffac00b4d38b07abe26a1e32f2d4", size = 13339767, upload-time = "2026-12-04T17:34:54.826Z" },
+    { url = "https://files.pythonhosted.org/packages/6f/f1/4d5116a78026f2c085080c7257add152d6d616b358052d11770cf67f3fc5/tket-0.15.18-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:1338cffc382dc135283450fe4c1c3c667614d8489c88a4f78a41f386fbcc3648", size = 14332155, upload-time = "2026-12-04T17:34:57.34Z" },
+    { url = "https://files.pythonhosted.org/packages/9f/82/a0884d017bd1642ad09214eca58c42216e9a26d71825f3b81bae04252ab2/tket-0.15.18-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:5063d09f8510e7f8676cdfb4024a2d9fcc0cadd2047dc0167c3df705cdce8ef3", size = 15604086, upload-time = "2026-12-04T17:35:00.293Z" },
+    { url = "https://files.pythonhosted.org/packages/7b/2c/5aa64741a649c76ef74c9164c49df38cd13a6988f8f47cf6974a7d1e28e2/tket-0.15.18-cp310-abi3-win_amd64.whl", hash = "sha256:ce6e6ba27cf12bd3225fb435c33db455b256621669e734e5546a881f156df021", size = 12293999, upload-time = "2026-12-04T17:35:03.033Z" },
 ]
 
 [package.optional-dependencies]
@@ -3205,14 +3220,22 @@ pytket = [
 [[package]]
 name = "tket-eccs"
 version = "0.6.0"
-source = { git = "https://github.com/Quantinuum/tket2?subdirectory=tket%2Ftket-eccs&rev=586bfff9c1e3a1195cb93ad99390e277078d7fa7#586bfff9c1e3a1195cb93ad99390e277078d7fa7" }
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/b5/34/9cbb2a29aea965ebfa020a2a4b3f01168f057f2bc917de13d8557ba3f609/tket_eccs-0.6.0.tar.gz", hash = "sha256:979d7c9319d4968d49f63f582aac1a281a0226a649ceee8c27eb993593a7da4c", size = 7587847, upload-time = "2026-06-11T13:10:12.039Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e9/f1/99cf5b308a6528b6008c3bf87dc5e6a1f4e185db09ba7836754c68ac9048/tket_eccs-0.6.0-py3-none-any.whl", hash = "sha256:fd5651fdd28315614debc76a94ab1d3adb49aa95d0299baa6f4ccf0f2f071950", size = 7589693, upload-time = "2026-06-11T13:10:09.791Z" },
+]
 
 [[package]]
 name = "tket-exts"
-version = "0.14.3"
-source = { git = "https://github.com/Quantinuum/tket2?subdirectory=tket%2Ftket-exts&rev=586bfff9c1e3a1195cb93ad99390e277078d7fa7#586bfff9c1e3a1195cb93ad99390e277078d7fa7" }
+version = "0.14.4"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "hugr" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/14/29/0e271bc3da04c0930f328a95e42db8b1657150d60b51ff282d15cebce4fc/tket_exts-0.14.4.tar.gz", hash = "sha256:34927dc90d18e64c120fa0ee924046e6a0bee9c5ee6cb83038beeaf4fdbaf22d", size = 29835, upload-time = "2026-12-04T16:18:48.253Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/47/e9/eff8ae1abc6b7da7317ba815a67c5ce3ccc6dce17c1133abe85585283b1b/tket_exts-0.14.4-py3-none-any.whl", hash = "sha256:1a174efb6b3bef853003f2f43a13933a4ad40981bc990453d97a7fad93a77be2", size = 46692, upload-time = "2026-12-04T16:18:46.93Z" },
 ]
 
 [[package]]

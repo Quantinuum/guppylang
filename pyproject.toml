@@ -41,10 +41,6 @@ members = ["guppylang", "guppylang-internals", "miette-py"]
 guppylang = { workspace = true }
 guppylang-internals = { workspace = true }
 miette-py = { workspace = true }
-# Keep the Cell definitions, type replacement, and QIS lowering on the same revision.
-tket-exts = { git = "https://github.com/Quantinuum/tket2", subdirectory = "tket/tket-exts", rev = "586bfff9c1e3a1195cb93ad99390e277078d7fa7" }
-tket = { git = "https://github.com/Quantinuum/tket2", subdirectory = "tket/tket-py", rev = "586bfff9c1e3a1195cb93ad99390e277078d7fa7" }
-selene-hugr-qis-compiler = { git = "https://github.com/Quantinuum/tket2", subdirectory = "tket/qis-compiler", rev = "586bfff9c1e3a1195cb93ad99390e277078d7fa7" }
 # Uncomment these to test the latest dependency version during development
 # hugr = { git = "https://github.com/quantinuum/hugr", subdirectory = "hugr-py", rev = "a4da8ef" }
 # tket = { git = "https://github.com/quantinuum/tket2", subdirectory = "tket/tket-py", rev = "515be0d" }
