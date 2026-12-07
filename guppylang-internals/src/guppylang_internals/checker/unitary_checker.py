@@ -451,17 +451,22 @@ def check_cfg_unitary(
         bb_checker.check(bb.statements, unitary_flags)
 
 
+@dataclass(frozen=True, kw_only=True)
+class CustomModifierImplementations:
+    """Custom modifier implementations present on a unitary class."""
+
+    has_daggered: bool
+    has_controlled: bool
+    has_ctrl_daggered: bool
+    has_power_daggered: bool
+    has_ctrl_powered: bool
+    has_ctrl_power_daggered: bool
+
+
 def check_modified_def_combinations(
     unitary_flags: UnitaryFlags,
-    *,
-    # todo: pack these into a structure
+    custom: CustomModifierImplementations,
     definition_span: ToSpan,
-    has_daggered: bool,
-    has_controlled: bool,
-    has_ctrl_daggered: bool,
-    has_power_daggered: bool,
-    has_ctrl_powered: bool,
-    has_ctrl_power_daggered: bool,
 ) -> None:
     """Check that custom unitary modifier implementations form a valid set.
 
@@ -491,18 +496,18 @@ def check_modified_def_combinations(
     implementations = tuple(
         name
         for name, present in (
-            ("daggered", has_daggered),
-            ("controlled", has_controlled),
-            ("ctrl_daggered", has_ctrl_daggered),
+            ("daggered", custom.has_daggered),
+            ("controlled", custom.has_controlled),
+            ("ctrl_daggered", custom.has_ctrl_daggered),
         )
         if present
     )
 
     # Custom daggered and controlled implementations require ctrl_daggered support.
     if (
-        has_daggered
-        and has_controlled
-        and not has_ctrl_daggered
+        custom.has_daggered
+        and custom.has_controlled
+        and not custom.has_ctrl_daggered
         and unitary_flags != UnitaryFlags.Unitary
     ):
         raise GuppyError(
@@ -514,9 +519,9 @@ def check_modified_def_combinations(
                 UnitaryFlags.Unitary,
             )
         )
-    if not has_ctrl_daggered and unitary_flags != UnitaryFlags.Unitary:
+    if not custom.has_ctrl_daggered and unitary_flags != UnitaryFlags.Unitary:
         # Controllable plus a custom daggered implementation requires ctrl_daggered.
-        if has_daggered and UnitaryFlags.Control in unitary_flags:
+        if custom.has_daggered and UnitaryFlags.Control in unitary_flags:
             raise GuppyError(
                 InvalidUnitaryError(
                     definition_span,
@@ -527,7 +532,7 @@ def check_modified_def_combinations(
                 )
             )
         # Daggerable plus a custom controlled implementation requires ctrl_daggered.
-        if has_controlled and UnitaryFlags.Dagger in unitary_flags:
+        if custom.has_controlled and UnitaryFlags.Dagger in unitary_flags:
             raise GuppyError(
                 InvalidUnitaryError(
                     definition_span,
@@ -543,15 +548,18 @@ def check_modified_def_combinations(
     missing_implementations = tuple(
         name
         for name, supported in (
-            ("controlled", has_controlled or UnitaryFlags.Control in unitary_flags),
-            ("daggered", has_daggered or UnitaryFlags.Dagger in unitary_flags),
+            (
+                "controlled",
+                custom.has_controlled or UnitaryFlags.Control in unitary_flags,
+            ),
+            ("daggered", custom.has_daggered or UnitaryFlags.Dagger in unitary_flags),
         )
         if not supported
     )
 
     # A custom ctrl_daggered implementation needs both modifier capabilities. Each
     # capability may be provided by a custom implementation or declared on __call__.
-    if has_ctrl_daggered and missing_implementations:
+    if custom.has_ctrl_daggered and missing_implementations:
         required_flag = UnitaryFlags.NoFlags
         if "controlled" in missing_implementations:
             required_flag |= UnitaryFlags.Control
@@ -571,19 +579,29 @@ def check_modified_def_combinations(
     power_implementations = tuple(
         name
         for name, present in (
-            ("power_daggered", has_power_daggered),
-            ("ctrl_powered", has_ctrl_powered),
-            ("ctrl_power_daggered", has_ctrl_power_daggered),
+            ("power_daggered", custom.has_power_daggered),
+            ("ctrl_powered", custom.has_ctrl_powered),
+            ("ctrl_power_daggered", custom.has_ctrl_power_daggered),
         )
         if present
     )
 
     for present, base_present, base_name, required_flag in (
-        (has_power_daggered, has_daggered, "daggered", UnitaryFlags.Dagger),
-        (has_ctrl_powered, has_controlled, "controlled", UnitaryFlags.Control),
         (
-            has_ctrl_power_daggered,
-            has_ctrl_daggered,
+            custom.has_power_daggered,
+            custom.has_daggered,
+            "daggered",
+            UnitaryFlags.Dagger,
+        ),
+        (
+            custom.has_ctrl_powered,
+            custom.has_controlled,
+            "controlled",
+            UnitaryFlags.Control,
+        ),
+        (
+            custom.has_ctrl_power_daggered,
+            custom.has_ctrl_daggered,
             "ctrl_daggered",
             UnitaryFlags.Unitary,
         ),

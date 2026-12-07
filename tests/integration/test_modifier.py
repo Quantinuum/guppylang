@@ -1533,6 +1533,44 @@ def test_custom_modifier(validate):
     validate(main.compile())
 
 
+def test_unitary_with_all_methods():
+    @guppy.unitary
+    class gate:
+        @guppy(daggerable=True)
+        def __call__(q: qubit) -> None:
+            pass
+
+        @guppy
+        def controlled[n: nat](q: qubit, controls: array[qubit, n]) -> None:
+            pass
+
+        @guppy
+        def ctrl_daggered[n: nat](q: qubit, controls: array[qubit, n]) -> None:
+            pass
+
+        @guppy
+        def powered(q: qubit, exponent: nat) -> None:
+            pass
+
+        @guppy
+        def power_daggered(q: qubit, exponent: nat) -> None:
+            pass
+
+        @guppy
+        def ctrl_powered[n: nat](
+            q: qubit, controls: array[qubit, n], exponent: nat
+        ) -> None:
+            pass
+
+        @guppy
+        def ctrl_power_daggered[n: nat](
+            q: qubit, controls: array[qubit, n], exponent: nat
+        ) -> None:
+            pass
+
+    gate.check()
+
+
 def test_custom_control_input_order(validate):
     @guppy.unitary
     class custom_gate:
