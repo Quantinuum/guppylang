@@ -727,6 +727,9 @@ class ExprSynthesizer(AstVisitor[tuple[ast.expr, Type]]):
                         raise GuppyError(KeywordAsValueError(node, name_id))
                     raise GuppyError(UnsupportedPythonValueError(node, type(val)))
 
+        if self.ctx.is_reserved_keyword(name_id):
+            raise GuppyError(KeywordAsValueError(node, name_id))
+
         raise InternalGuppyError(
             f"Variable `{name_id}` is not defined in `TypeSynthesiser`."
             "This should have been caught by program analysis!"
