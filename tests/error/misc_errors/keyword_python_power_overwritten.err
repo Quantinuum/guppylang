@@ -1,0 +1,9 @@
+Error: Invalid expression (at $FILE:8:9)
+  | 
+6 | @guppy
+7 | def test() -> None:
+8 |     with power(2):
+  |          ^^^^^^^^ `power` cannot be used as a Guppy keyword because it is
+  |                   overwritten
+
+Guppy compilation failed due to 1 previous error

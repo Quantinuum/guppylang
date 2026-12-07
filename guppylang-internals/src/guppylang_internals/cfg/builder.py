@@ -774,7 +774,7 @@ def is_comptime_expression(node: ast.AST) -> ComptimeExpr | None:
                 pass
             case args:
                 arg = with_loc(node, ast.Tuple(elts=args, ctx=ast.Load))  # type: ignore[arg-type]
-        return with_loc(node, ComptimeExpr(arg))
+        return with_loc(node, ComptimeExpr(arg, node.func))
     return None
 
 

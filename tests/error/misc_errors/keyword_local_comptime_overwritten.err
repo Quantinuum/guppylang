@@ -1,0 +1,9 @@
+Error: Invalid expression (at $FILE:9:11)
+  | 
+7 | def test() -> float:
+8 |     comptime = 2
+9 |     return comptime(math.pi / 3)
+  |            ^^^^^^^^ `comptime` cannot be used as a Guppy keyword because it is
+  |                     overwritten
+
+Guppy compilation failed due to 1 previous error

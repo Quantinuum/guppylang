@@ -21,10 +21,7 @@ from guppylang_internals.checker.core import (
     Place,
     Variable,
 )
-from guppylang_internals.checker.errors.generic import (
-    GUPPY_KEYWORDS,
-    KeywordAsValueError,
-)
+from guppylang_internals.checker.errors.generic import KeywordAsValueError
 from guppylang_internals.checker.expr_checker import (
     ExprSynthesizer,
     coerces_to,
@@ -354,6 +351,16 @@ def check_bb(
 ) -> CheckedBB[Variable]:
     cfg = bb.containing_cfg
 
+    ctx = Context(
+        globals,
+        Locals({v.name: v for v in inputs}),
+        generic_args,
+        current_caller=current_caller,
+        modifier_ctx=modifier_ctx,
+        quantum_scope=quantum_scope,
+        local_names=frozenset(cfg.assigned_somewhere),
+    )
+
     # For the entry BB we have to separately check that all used variables are
     # defined. For all other BBs, this will be checked when compiling a predecessor.
     if bb == cfg.entry_bb:
@@ -367,7 +374,7 @@ def check_bb(
                 undefined_err: Error
                 # A local that shares a keyword's name but is read before it is
                 # assigned is an ordinary undefined variable.
-                if x in GUPPY_KEYWORDS and x not in cfg.assigned_somewhere:
+                if ctx.is_reserved_keyword(x) and x not in ctx.local_names:
                     undefined_err = KeywordAsValueError(use, x)
                 else:
                     undefined_err = VarNotDefinedError(use, x)
@@ -382,14 +389,6 @@ def check_bb(
         raise GuppyError(_assigned_in_modifier_error(x, use, assignment))
 
     # Check the basic block
-    ctx = Context(
-        globals,
-        Locals({v.name: v for v in inputs}),
-        generic_args,
-        current_caller=current_caller,
-        modifier_ctx=modifier_ctx,
-        quantum_scope=quantum_scope,
-    )
     checked_stmts = StmtChecker(ctx, bb, return_ty).check_stmts(bb.statements)
 
     # If we branch, we also have to check the branch predicate
@@ -422,7 +421,7 @@ def check_bb(
             # If x is not a local, then it must be a global or generic param
             elif x not in ctx.globals and x not in generic_args:
                 use = use_bb.vars.used[x]
-                if x in GUPPY_KEYWORDS:
+                if ctx.is_reserved_keyword(x):
                     err = KeywordAsValueError(use, x)
                 else:
                     err = VarNotDefinedError(use, x)

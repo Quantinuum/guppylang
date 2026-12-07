@@ -69,9 +69,9 @@ from guppylang_internals.checker.errors.comptime_errors import (
     UnsupportedPythonValueError,
 )
 from guppylang_internals.checker.errors.generic import (
-    GUPPY_KEYWORDS,
     ExpectedError,
     KeywordAsValueError,
+    KeywordOverwrittenError,
     UnexpectedError,
     UnsupportedError,
 )
@@ -723,10 +723,7 @@ class ExprSynthesizer(AstVisitor[tuple[ast.expr, Type]]):
                     # `guppylang.std.lang`) are not valid Guppy values. Other Python
                     # objects that happen to share a keyword's name keep the generic
                     # error below.
-                    if (
-                        name_id in GUPPY_KEYWORDS
-                        and getattr(val, "__module__", None) == "guppylang.std.lang"
-                    ):
+                    if self.ctx.is_reserved_keyword_standin(name_id, val):
                         raise GuppyError(KeywordAsValueError(node, name_id))
                     raise GuppyError(UnsupportedPythonValueError(node, type(val)))
 
@@ -2179,6 +2176,7 @@ def check_generator(
         current_caller=ctx.current_caller,
         modifier_ctx=ctx.modifier_ctx,
         quantum_scope=ctx.quantum_scope,
+        local_names=ctx.local_names,
     )
     expr_sth, stmt_chk = ExprSynthesizer(inner_ctx), StmtChecker(inner_ctx)
     gen.iter, iter_ty = expr_sth.visit(gen.iter)
@@ -2201,6 +2199,9 @@ def check_generator(
 
 def eval_comptime_expr(node: ComptimeExpr, ctx: Context) -> Any:
     """Evaluates a `comptime(...)` expression."""
+    if ctx.is_reserved_keyword_overwritten(node.keyword):
+        raise GuppyError(KeywordOverwrittenError(node.keyword_node, node.keyword))
+
     # The method we used for obtaining the Python variables in scope only works in
     # CPython (see `get_py_scope()`).
     if sys.implementation.name != "cpython":

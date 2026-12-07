@@ -7,14 +7,20 @@ if TYPE_CHECKING:
     from guppylang_internals.tys.ty import UnitaryFlags
 
 
-GUPPY_KEYWORDS = frozenset({"comptime", "py", "dagger", "control", "power"})
-
-
 @dataclass(frozen=True)
 class KeywordAsValueError(Error):
     title: ClassVar[str] = "Invalid expression"
     span_label: ClassVar[str] = (
         "`{keyword}` is a Guppy keyword and cannot be used as a value"
+    )
+    keyword: str
+
+
+@dataclass(frozen=True)
+class KeywordOverwrittenError(Error):
+    title: ClassVar[str] = "Invalid expression"
+    span_label: ClassVar[str] = (
+        "`{keyword}` cannot be used as a Guppy keyword because it is overwritten"
     )
     keyword: str
 

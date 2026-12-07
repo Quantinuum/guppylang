@@ -33,7 +33,10 @@ from guppylang_internals.checker.core import (
     SubscriptAccess,
     Variable,
 )
-from guppylang_internals.checker.errors.generic import UnsupportedError
+from guppylang_internals.checker.errors.generic import (
+    KeywordOverwrittenError,
+    UnsupportedError,
+)
 from guppylang_internals.checker.errors.linearity import PlaceNotUsedError
 from guppylang_internals.checker.errors.type_errors import (
     AssignFieldTypeMismatchError,
@@ -70,6 +73,7 @@ from guppylang_internals.nodes import (
     AnyUnpack,
     ArrayUnpack,
     CoercedAssign,
+    Control,
     DesugaredArrayComp,
     IterableUnpack,
     MakeIter,
@@ -458,6 +462,18 @@ class StmtChecker(AstVisitor[BBStatement]):
 
         if not self.bb:
             raise InternalGuppyError("BB required to check with block!")
+
+        for keyword, modifiers in (
+            ("dagger", node.dagger),
+            ("control", node.control),
+            ("power", node.power),
+        ):
+            if modifiers and self.ctx.is_reserved_keyword_overwritten(keyword):
+                modifier = modifiers[0]
+                error_node = (
+                    modifier.func if isinstance(modifier, Control) else modifier
+                )
+                raise GuppyError(KeywordOverwrittenError(error_node, keyword))
 
         # Check modifier arguments.
         for control in node.control:
