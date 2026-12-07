@@ -33,7 +33,7 @@ class _DummyGuppy:
     def unitary(self, cls: Any) -> Any:
         return cls
 
-    def require(self, f: Any) -> Any:
+    def require(self, f: Any, *args: Any, **kwargs: Any) -> Any:
         return f
 
     def type_var(self, name: str, *args: Any, **kwargs: Any) -> Any:

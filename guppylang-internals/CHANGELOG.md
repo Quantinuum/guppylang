@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.3.0-rc1](https://github.com/Quantinuum/guppylang/compare/guppylang-internals-v1.3.0-rc0...guppylang-internals-v1.3.0-rc1) (2026-12-04)
+
+
+### ⚠ BREAKING CHANGES
+
+* Detect linearity-violating array assignments at compile-time (#2652)
+
+
+### Bug Fixes
+
+* Generate unique function names during compilation (#2653)([10f2436](https://github.com/Quantinuum/guppylang/commit/10f24362f7253a732a518af02ca2948fcb0604ba))
+* Detect linearity-violating array assignments at compile-time (#2652)([d8d001b](https://github.com/Quantinuum/guppylang/commit/d8d001b7eb12be302ec89d9960227a1c498efca9))
+* Check unitary flags in protocols (#2651)([e23733c](https://github.com/Quantinuum/guppylang/commit/e23733c79b73ea3a4aec8ca23c86e19001473c66))
+* Report invalid comptime use after an earlier compilation (#2650)([a4390da](https://github.com/Quantinuum/guppylang/commit/a4390da0b09c3c881441c5d0cbb9ef31a311364d))
+* Support subscript access to structs at comptime (#2648)([6bb41b1](https://github.com/Quantinuum/guppylang/commit/6bb41b1f41d79c6c3bf130c0acf37e7bc1f1ff43))
+
 ## [1.3.0-rc0](https://github.com/Quantinuum/guppylang/compare/guppylang-internals-v1.2.4...guppylang-internals-v1.3.0-rc0) (2026-11-30)
 
 
@@ -37,6 +53,13 @@
 
 * Avoid generating redundant order edges where a weak effect is subsumed by its strong counterpart (#2590)([5729d36](https://github.com/Quantinuum/guppylang/commit/5729d36656bcfe5a7362be246bdb56ee92c502d2))
 * Select required CFG predecessor outputs for successors through basic blocks instead of conditionals (#2311)([57ef780](https://github.com/Quantinuum/guppylang/commit/57ef78030cb85686b923258ee654efc70bda2b6e))
+
+## [1.2.5](https://github.com/Quantinuum/guppylang/compare/guppylang-internals-v1.2.4...guppylang-internals-v1.2.5) (2026-12-03)
+
+
+### Bug Fixes
+
+* Overload resolution involving structs in comptime (#2621)([1de704c](https://github.com/Quantinuum/guppylang/commit/1de704c6298f4fc6c6e939817281c76cf5187e34))
 
 ## [1.2.4](https://github.com/Quantinuum/guppylang/compare/guppylang-internals-v1.2.3...guppylang-internals-v1.2.4) (2026-11-30)
 

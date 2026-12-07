@@ -14,6 +14,16 @@ This changelog documents user-facing changes to the Guppy language excluding cha
 
 As of version `1.0.0`, the Guppy language is considered stable. An extended changelog for this version can be found [here](#101-2026-08-03).
 
+## [1.3.0-rc1](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.3.0-rc0...guppylang-v1.3.0-rc1) (2026-12-04)
+
+Note that in (#2652)([d8d001b](https://github.com/Quantinuum/guppylang/commit/d8d001b7eb12be302ec89d9960227a1c498efca9)), we discovered that a language pattern involving array subscript assignments with non-droppable types was unintentionally allowed at compile time, subsequently failing at runtime. This pattern was discouraged in the documentation (alternative patterns were promoted), but this is technically breaking to the compilation of some user programs. We recommend using `.take` / `.put` for reassigning array subscripts with non-droppable types.
+
+### Bug Fixes
+
+* Weakly order panics between integer divisions with effects (#2613)([4f7a786](https://github.com/Quantinuum/guppylang/commit/4f7a786c57ac6d0f292e1590bb575528cee98178))
+* Detect linearity-violating array assignments at compile-time (#2652)([d8d001b](https://github.com/Quantinuum/guppylang/commit/d8d001b7eb12be302ec89d9960227a1c498efca9))
+* Support subscript access to structs at comptime (#2648)([6bb41b1](https://github.com/Quantinuum/guppylang/commit/6bb41b1f41d79c6c3bf130c0acf37e7bc1f1ff43))
+
 ## [1.3.0-rc0](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.2.4...guppylang-v1.3.0-rc0) (2026-11-30)
 
 
@@ -46,6 +56,13 @@ As of version `1.0.0`, the Guppy language is considered stable. An extended chan
 * Add boolean array measurement utilities (#2485)([dea36cd](https://github.com/Quantinuum/guppylang/commit/dea36cd9338a829d59e13f6b62c9231a19f01f2d))
 * Add optimization to `GuppyLibrary` compilation (#2422)([ccfce5d](https://github.com/Quantinuum/guppylang/commit/ccfce5d120f2b00666a651dcc140f58a9434cc24))
 * `random_advance` method for native Guppy RNG (#2442)([204c1a1](https://github.com/Quantinuum/guppylang/commit/204c1a189ae59be1447b03c735998d107a4b915a))
+
+## [1.2.5](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.2.4...guppylang-v1.2.5) (2026-12-03)
+
+
+### Bug Fixes
+
+* Overload resolution involving structs in comptime (#2621)([1de704c](https://github.com/Quantinuum/guppylang/commit/1de704c6298f4fc6c6e939817281c76cf5187e34))
 
 ## [1.2.4](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.2.3...guppylang-v1.2.4) (2026-11-30)
 
