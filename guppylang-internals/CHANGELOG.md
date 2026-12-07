@@ -1,5 +1,7 @@
 # Changelog
 
+## [1.3.0](https://github.com/Quantinuum/guppylang/compare/guppylang-internals-v1.3.0-rc1...guppylang-internals-v1.3.0) (2026-12-07)
+
 ## [1.3.0-rc1](https://github.com/Quantinuum/guppylang/compare/guppylang-internals-v1.3.0-rc0...guppylang-internals-v1.3.0-rc1) (2026-12-04)
 
 

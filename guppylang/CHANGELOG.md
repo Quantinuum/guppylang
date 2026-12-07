@@ -14,6 +14,8 @@ This changelog documents user-facing changes to the Guppy language excluding cha
 
 As of version `1.0.0`, the Guppy language is considered stable. An extended changelog for this version can be found [here](#101-2026-08-03).
 
+## [1.3.0](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.3.0-rc1...guppylang-v1.3.0) (2026-12-07)
+
 ## [1.3.0-rc1](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.3.0-rc0...guppylang-v1.3.0-rc1) (2026-12-04)
 
 Note that in (#2652)([d8d001b](https://github.com/Quantinuum/guppylang/commit/d8d001b7eb12be302ec89d9960227a1c498efca9)), we discovered that a language pattern involving array subscript assignments with non-droppable types was unintentionally allowed at compile time, subsequently failing at runtime. This pattern was discouraged in the documentation (alternative patterns were promoted), but this is technically breaking to the compilation of some user programs. We recommend using `.take` / `.put` for reassigning array subscripts with non-droppable types.
