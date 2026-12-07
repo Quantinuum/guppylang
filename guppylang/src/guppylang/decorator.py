@@ -21,6 +21,7 @@ from typing import (
 from guppylang_internals.ast_util import annotate_location
 from guppylang_internals.checker.modifier import CustomModifierKind
 from guppylang_internals.checker.unitary_checker import (
+    CustomModifierImplementations,
     check_modified_def_combinations,
     check_unitary_method,
 )
@@ -416,9 +417,9 @@ class _Guppy:
             DEF_STORE.sources,
         )
         # Update the unitary metadata according to the custom implementations
-        custom_modified_definitions = check_unitary_method(cls, definition_span)
+        custom_defs = check_unitary_method(cls, definition_span)
         for kind in CustomModifierKind:
-            custom_def = custom_modified_definitions.get(kind)
+            custom_def = custom_defs.get(kind)
             if custom_def is None:
                 continue
             DEF_STORE.update_def_frame(custom_def.id, frame)
@@ -434,19 +435,14 @@ class _Guppy:
         assert call_raw_func.metadata is not None
         combined_flags = _set_unitary_metadata(
             call_raw_func.metadata,
-            daggered=custom_modified_definitions.get(CustomModifierKind.DAGGERED),
-            controlled=custom_modified_definitions.get(CustomModifierKind.CONTROLLED),
-            ctrl_daggered=custom_modified_definitions.get(
-                CustomModifierKind.CTRL_DAGGERED
-            ),
-            power_daggered=custom_modified_definitions.get(
-                CustomModifierKind.POWER_DAGGERED
-            ),
-            ctrl_powered=custom_modified_definitions.get(
-                CustomModifierKind.CTRL_POWERED
-            ),
-            ctrl_power_daggered=custom_modified_definitions.get(
-                CustomModifierKind.CTRL_POWER_DAGGERED
+            CustomModifierImplementations(
+                has_daggered=CustomModifierKind.DAGGERED in custom_defs,
+                has_controlled=CustomModifierKind.CONTROLLED in custom_defs,
+                has_ctrl_daggered=CustomModifierKind.CTRL_DAGGERED in custom_defs,
+                has_power_daggered=CustomModifierKind.POWER_DAGGERED in custom_defs,
+                has_ctrl_powered=CustomModifierKind.CTRL_POWERED in custom_defs,
+                has_ctrl_power_daggered=CustomModifierKind.CTRL_POWER_DAGGERED
+                in custom_defs,
             ),
             definition_span=class_header_span(definition_span),
         )
@@ -978,41 +974,18 @@ def _get_unitary_call_def(cls: object) -> GuppyDefinition:
 @pretty_errors
 def _set_unitary_metadata(
     metadata: FunctionMetadata,
-    *,
-    # todo: pack all these fields into a structure
-    daggered: RawFunctionDef | None,
-    controlled: RawFunctionDef | None,
-    ctrl_daggered: RawFunctionDef | None,
-    power_daggered: RawFunctionDef | None,
-    ctrl_powered: RawFunctionDef | None,
-    ctrl_power_daggered: RawFunctionDef | None,
+    custom: CustomModifierImplementations,
     definition_span: Span,
 ) -> UnitaryFlags:
-    """Set unitary metadata based on the available custom implementations:
-    - `daggered`: The custom implementation of `daggered`, None if absent.
-    - `controlled`: The custom implementation of `controlled`, None if absent.
-    - `ctrl_daggered`: The custom implementation of `ctrl_daggered`, None if absent.
-
-    Powered variants require the corresponding base implementation or flags,
-    and the combination of custom implementations must be valid.
-    """
+    """Validate the custom implementations and record the resulting unitary flags."""
     flags = UnitaryFlags(metadata.get_unitary_flags() or UnitaryFlags.NoFlags.value)
-    check_modified_def_combinations(
-        flags,
-        definition_span=definition_span,
-        has_daggered=daggered is not None,
-        has_controlled=controlled is not None,
-        has_ctrl_daggered=ctrl_daggered is not None,
-        has_power_daggered=power_daggered is not None,
-        has_ctrl_powered=ctrl_powered is not None,
-        has_ctrl_power_daggered=ctrl_power_daggered is not None,
-    )
+    check_modified_def_combinations(flags, custom, definition_span)
 
-    if daggered is not None:
+    if custom.has_daggered:
         flags |= UnitaryFlags.Dagger
-    if controlled is not None:
+    if custom.has_controlled:
         flags |= UnitaryFlags.Control
-    if ctrl_daggered is not None:
+    if custom.has_ctrl_daggered:
         flags = UnitaryFlags.Unitary
 
     metadata.set_unitary_flags(flags.value)
