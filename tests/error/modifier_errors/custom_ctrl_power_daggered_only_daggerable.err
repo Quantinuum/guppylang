@@ -1,0 +1,12 @@
+Error: Invalid `@guppy.unitary` implementation (at $FILE:7:0)
+  | 
+5 | 
+6 | @guppy.unitary
+7 | class gate:
+  | ^^^^^^^^^^^
+
+A `@guppy.unitary` class implementing `ctrl_power_daggered` with `__call__`
+declared as `daggerable=True` requires either `ctrl_daggered` and `controlled`
+implementations or `unitary=True` on `__call__`
+
+Guppy compilation failed due to 1 previous error
