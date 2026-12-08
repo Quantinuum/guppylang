@@ -515,6 +515,8 @@ class StmtChecker(AstVisitor[BBStatement]):
         local_modifiers = ModifierContext(
             daggered=node.has_dagger(),
             control_sizes=tuple(control_sizes),
+            powered=node.has_power(),
+            has_single_call=node.has_single_call,
         )
 
         body_ctx = self.ctx._replace(

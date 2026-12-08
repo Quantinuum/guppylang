@@ -1,5 +1,7 @@
 import base64
 from collections.abc import Callable
+from guppylang_internals.engine import ENGINE
+from guppylang_internals.nodes import CheckedModifiedBlock
 import pytest
 from pytket.circuit import Circuit, Op, OpType, QControlBox
 
@@ -1569,6 +1571,65 @@ def test_unitary_with_all_methods():
             pass
 
     gate.check()
+
+
+def test_single_call_under_power(validate):
+    @guppy.unitary
+    class gate:
+        @guppy
+        def __call__(q: qubit, x: int) -> None:
+            pass
+
+        @guppy
+        def powered(q: qubit, x: int, exponent: nat) -> None:
+            pass
+
+    @guppy
+    def identity(x: int) -> int:
+        return x
+
+    @guppy
+    def main(q: qubit, x: int, exponent: nat) -> None:
+        with power(exponent):
+            pass
+        with power(exponent):
+            for _ in range(2):
+                gate(q, x)
+        with power(exponent):
+            if x > 0:
+                gate(q, x)
+        with power(exponent):
+            gate(q, identity(x))
+        with power(exponent):
+            y = x
+            gate(q, y)
+        with power(exponent):
+            gate(q, x)
+        with power(exponent):
+            with power(exponent):
+                gate(q, x)
+                gate(q, x)
+
+    main.check()
+    assert ENGINE.analyzed_graph is not None
+    assert not ENGINE.analyzed_graph.custom_uses_by_mono_def
+    checked_main = ENGINE.checked[main.id, ()]
+    blocks = [
+        stmt
+        for bb in checked_main.cfg.bbs
+        for stmt in bb.statements
+        if isinstance(stmt, CheckedModifiedBlock)
+    ]
+    assert [block.has_single_call for block in blocks] == [
+        False,
+        False,
+        False,
+        False,
+        False,
+        True,
+        True,
+    ]
+    validate(main.with_minimal_opt().compile_function(), export=False)
 
 
 def test_custom_control_input_order(validate):
