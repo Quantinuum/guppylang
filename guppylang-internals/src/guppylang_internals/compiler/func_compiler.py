@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 from hugr import Wire
@@ -12,11 +13,15 @@ from guppylang_internals.debug_mode import debug_mode_enabled
 from guppylang_internals.error import InternalGuppyError
 from guppylang_internals.experimental import check_partial_functions_enabled
 from guppylang_internals.nodes import CheckedNestedFunctionDef
-from guppylang_internals.tys import extract_effect_types
+from guppylang_internals.tys import (
+    EffectType,
+    StronglyOrdered,
+    WeaklyOrdered,
+    extract_effect_types,
+)
 
 if TYPE_CHECKING:
     from guppylang_internals.definition.function import CheckedFunctionDef
-    from guppylang_internals.tys import EffectType
 
 
 def compile_global_func_def(
@@ -28,11 +33,17 @@ def compile_global_func_def(
     cfg = compile_cfg(func.cfg, builder, builder.inputs(), ctx)
     builder.set_outputs(*cfg)
     actual_effects: frozenset[EffectType] = frozenset(builder.effects)
-    predicted_effects: frozenset[EffectType] = frozenset(
-        extract_effect_types(ctx.effects[(func.id, func.mono_args)])
-    )
-    if not predicted_effects.issuperset(actual_effects):
-        surplus = actual_effects - predicted_effects
+    declared_effects = extract_effect_types(ctx.effects[(func.id, func.mono_args)])
+
+    def allowed_by(e: EffectType) -> Iterable[EffectType]:
+        if isinstance(e, StronglyOrdered):
+            # Declaring a strong effect also allows the corresponding weak effect.
+            yield WeaklyOrdered(e.base)
+        yield e
+
+    allowed_effects = frozenset(e for d in declared_effects for e in allowed_by(d))
+    if not allowed_effects.issuperset(actual_effects):
+        surplus = actual_effects - allowed_effects
         raise InternalGuppyError(
             f"Function {func.name} compiled to have side effects {surplus}"
             " not expected during checking; callgraph analysis will be unsound."
@@ -63,8 +74,9 @@ def compile_local_func_def(
     # Prepend captured variables to the function arguments
     func_ty = func.ty.to_hugr(ctx)
     closure_ty = ht.FunctionType([*captured_types, *func_ty.input], func_ty.output)
+    link_name = ctx.register_and_mangle_link_name(func.name)
     func_builder = dfg.builder.define_function(
-        func.name, closure_ty.input, closure_ty.output
+        link_name, closure_ty.input, closure_ty.output
     )
 
     if debug_mode_enabled():
@@ -106,9 +118,7 @@ def compile_local_func_def(
             func,
             func.ty,
             None,
-            # Even though global, this function will be private to the built hugr,
-            # so the hugr name does not really matter.
-            func.name,
+            link_name,
             mono_args,
             func.cfg,
             func_builder,

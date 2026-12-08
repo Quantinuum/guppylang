@@ -3,7 +3,7 @@ from typing import Self
 from guppylang.decorator import guppy
 from guppylang.std.builtins import array, nat
 from guppylang.std.lang import Copy, Drop, owned
-from guppylang.std.quantum import discard, qubit
+from guppylang.std.quantum import discard, qubit, h
 
 
 def test_def():
@@ -453,6 +453,53 @@ def test_unitary(validate):
             apply(h, q)
         discard(q)
         discard(c)
+
+    validate(main.compile())
+
+
+def test_unitary_flag_subset(validate):
+
+    @guppy.protocol
+    class Daggerable:
+        @guppy.require(daggerable=True)
+        def func(self, q: qubit) -> None: ...
+
+    @guppy.protocol
+    class Controllable:
+        @guppy.require(controllable=True)
+        def func(self, q: qubit) -> None: ...
+
+    # Fully unitary implementation
+    @guppy.struct(frozen=True)
+    class MyStruct:
+        @guppy(unitary=True)
+        def func(self, q: qubit) -> None:
+            h(q)
+
+    # function only daggerable
+    @guppy.struct(frozen=True)
+    class DagStruct:
+        @guppy(daggerable=True)
+        def func(self, q: qubit) -> None:
+            h(q)
+
+    @guppy
+    def use_dag[T: Daggerable](t: T) -> None:
+        q = qubit()
+        t.func(q)
+        discard(q)
+
+    @guppy
+    def use_ctrl[T: Controllable](t: T) -> None:
+        q = qubit()
+        t.func(q)
+        discard(q)
+
+    @guppy
+    def main() -> None:
+        use_dag(MyStruct())
+        use_ctrl(MyStruct())
+        use_dag(DagStruct())
 
     validate(main.compile())
 

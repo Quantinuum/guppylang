@@ -1,0 +1,10 @@
+Error: Too many arguments (at $FILE:15:13)
+   | 
+13 | def main() -> nat:
+14 |     x = Foo()
+15 |     return x(0)
+   |              ^ Unexpected argument (expected 0, got 1)
+
+Note: Function signature is `Foo -> nat`
+
+Guppy compilation failed due to 1 previous error

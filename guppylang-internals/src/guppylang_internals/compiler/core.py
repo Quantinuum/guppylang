@@ -28,6 +28,7 @@ from guppylang_internals.definition.common import (
     CompiledDef,
     DefId,
     Definition,
+    DuplicateLinkNameError,
     RawDef,
 )
 from guppylang_internals.definition.ty import TypeDef
@@ -38,7 +39,7 @@ from guppylang_internals.engine import (
     CompilationStage,
     MonoDefId,
 )
-from guppylang_internals.error import InternalGuppyError
+from guppylang_internals.error import GuppyError, InternalGuppyError
 from guppylang_internals.metadata.common import (
     add_custom_implementations,
     add_num_control_qubits,
@@ -112,6 +113,10 @@ class CompilerContext(ToHugrContext):
 
     global_funcs: dict[MonoGlobalConstId, hf.Function]
 
+    #: Names allocated in this module, and collision counters for their base names.
+    used_function_names: set[str]
+    function_name_counters: dict[str, int]
+
     #: The definitions that should be exported (i.e. made public) in the Hugr module
     #: currently being built. For compilation of single entrypoints, this will be just
     #: that entrypoint, while for compilation of libraries this will contain all
@@ -137,6 +142,8 @@ class CompilerContext(ToHugrContext):
         custom_uses_by_mono_def: Mapping[MonoDefId, ConcreteCustomUse],
         file_table: StringTable | None = None,
     ) -> None:
+        self.used_function_names = set()
+        self.function_name_counters = {}
         self.module = module
         self.worklist = {}
         self.compiled = {}
@@ -149,6 +156,27 @@ class CompilerContext(ToHugrContext):
         self.metadata_file_table = (
             file_table if file_table is not None else StringTable([])
         )
+
+    def register_link_name(self, name: str) -> None:
+        """Register a name unchanged, rejecting any collision."""
+        if name in self.used_function_names:
+            err = DuplicateLinkNameError(None, name)
+            err.add_sub_diagnostic(DuplicateLinkNameError.Suggestion(None))
+            raise GuppyError(err)
+        self.used_function_names.add(name)
+
+    def register_and_mangle_link_name(self, name: str) -> str:
+        """Uniquify generated names; reject collisions with preserved names."""
+        base = name
+        suffix = self.function_name_counters.get(base)
+        if suffix is not None:
+            name = f"{base}#{suffix}"
+            suffix += 1
+        else:
+            suffix = 0
+        self.register_link_name(name)
+        self.function_name_counters[base] = suffix + 1
+        return name
 
     def build_compiled_def(self, def_id: DefId, type_args: Inst | None) -> CompiledDef:
         """Returns the compiled definitions corresponding to the given ID.
@@ -286,7 +314,7 @@ class CompilerContext(ToHugrContext):
         if (const_id, mono_args) in self.global_funcs:
             return self.global_funcs[const_id, mono_args], True
         func = self.module.module_root_builder().define_function(
-            name=const_id.name,
+            name=self.register_and_mangle_link_name(const_id.base_name),
             input_types=func_ty.body.input,
             output_types=func_ty.body.output,
             type_params=func_ty.params,

@@ -1,0 +1,11 @@
+Error: Missing protocol implementation (at $FILE:23:10)
+   | 
+21 | @guppy
+22 | def main() -> None:
+23 |     unity(MyStruct())
+   |           ^^^^^^^^^^ Type `MyStruct` does not implement protocol `HasUnit`
+
+Note: Function `func` is not unitary. Consider declaring it with `unitary=True`
+or adding custom `ctrl_daggered` and `controlled` implementations
+
+Guppy compilation failed due to 1 previous error
