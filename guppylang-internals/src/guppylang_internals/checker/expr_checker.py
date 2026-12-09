@@ -525,7 +525,7 @@ class ExprChecker(AstVisitor[tuple[ast.expr, Subst]]):
         # bound, or a Tuple of FunctionTypes. Try each in turn...
         if isinstance(func_ty, FunctionType):
             args, subst, inst = check_call(func_ty, node.args, ty, node, self.ctx, None)
-            register_effects(self.ctx, [Effect.ANY])  # worst-case safe approximation
+            register_function_value_call(node.func, node, self.ctx)
             check_inst(func_ty, inst, node)
             node.func = instantiate_poly(node.func, func_ty, inst)
             return with_loc(node, LocalCall(func=node.func, args=args)), subst
@@ -1332,7 +1332,7 @@ class ExprSynthesizer(AstVisitor[tuple[ast.expr, Type]]):
         # Otherwise, it must be a function as a higher-order value, or a tensor
         if isinstance(ty, FunctionType):
             args, return_ty, inst = synthesize_call(ty, node.args, node, self.ctx, None)
-            register_effects(self.ctx, [Effect.ANY])  # worst-case safe approximation
+            register_function_value_call(node.func, node, self.ctx)
             node.func = instantiate_poly(node.func, ty, inst)
             return with_loc(node, LocalCall(func=node.func, args=args)), return_ty
 
@@ -1862,6 +1862,21 @@ def register_effects(ctx: Context, effects: Iterable[Effect]) -> None:
     """Registers known effects for the function currently being checked."""
     assert ctx.current_caller is not None
     ENGINE.register_effects(ctx.current_caller, effects)
+
+
+def register_function_value_call(func: ast.expr, node: AstNode, ctx: Context) -> None:
+    """Registers a call of a function value.
+
+    An explicitly specialized global function, e.g. the callee in `f[int](x)`, is
+    known statically, so the call is registered in the call graph like a direct call.
+    For any other function value, assume the worst case for the effects.
+    """
+    if isinstance(func, TypeApply) and isinstance(func.value, GlobalName):
+        defn = ctx.globals[func.value.def_id]
+        if isinstance(defn, CallableDef):
+            ENGINE.register_call(ctx, defn, func.inst, node)
+            return
+    register_effects(ctx, [Effect.ANY])  # worst-case safe approximation
 
 
 def synthesize_call(
