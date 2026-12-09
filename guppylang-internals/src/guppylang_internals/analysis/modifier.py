@@ -186,7 +186,10 @@ def analyze_modifier_calls(
             for local_context, call_site_span in calls:
                 # Combine modifiers inherited from the caller with those surrounding
                 # this particular call in the checked function body.
-                effective_context = state.inherited_context.compose(local_context)
+                # NICOLA: TODO: comment about the (non)-propagation of power context
+                effective_context = local_context.propagate_modifiers(
+                    state.inherited_context
+                )
                 # `custom_use` is None if any of the following hold:
                 # - No modifier is required.
                 # - The callee's instantiation is not concrete.
