@@ -1,5 +1,6 @@
 import base64
 from collections.abc import Callable
+from guppylang_internals.checker.modifier import CustomModifierKind
 from guppylang_internals.engine import ENGINE
 from guppylang_internals.nodes import CheckedModifiedBlock
 import pytest
@@ -1612,7 +1613,9 @@ def test_single_call_under_power(validate):
 
     main.check()
     assert ENGINE.analyzed_graph is not None
-    assert not ENGINE.analyzed_graph.custom_uses_by_mono_def
+    assert {
+        use.kind for use in ENGINE.analyzed_graph.custom_uses_by_mono_def.values()
+    } == {CustomModifierKind.POWERED}
     checked_main = ENGINE.checked[main.id, ()]
     blocks = [
         stmt

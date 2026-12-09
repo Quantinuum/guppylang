@@ -794,6 +794,8 @@ class Control(ast.Call):
     """The control modifier"""
 
     ctrl: list[ast.expr]
+    # NICOLA: TODO: This is set during checking, we should consider adding a
+    # CheckedControl class for clarity
     qubit_num: int | Const | None
 
     _fields = (

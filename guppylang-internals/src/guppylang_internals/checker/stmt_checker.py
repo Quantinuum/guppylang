@@ -57,7 +57,6 @@ from guppylang_internals.checker.expr_checker import (
     synthesize_comprehension,
     try_coerce_to,
 )
-from guppylang_internals.checker.modifier import ModifierContext
 from guppylang_internals.diagnostic import Help
 from guppylang_internals.engine import ENGINE
 from guppylang_internals.error import (
@@ -512,15 +511,8 @@ class StmtChecker(AstVisitor[BBStatement]):
             assert control.qubit_num is not None
             control_sizes.append(control.qubit_num)
 
-        local_modifiers = ModifierContext(
-            daggered=node.has_dagger(),
-            control_sizes=tuple(control_sizes),
-            powered=node.has_power(),
-            has_single_call=node.has_single_call,
-        )
-
         body_ctx = self.ctx._replace(
-            modifier_ctx=self.ctx.modifier_ctx.compose(local_modifiers)
+            modifier_ctx=self.ctx.modifier_ctx.add_modifier(node)
         )
 
         return check_modified_block(node, self.bb, body_ctx)
