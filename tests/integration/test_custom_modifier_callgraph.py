@@ -13,6 +13,7 @@ from guppylang.std.builtins import (
     dagger,
     nat,
     panic,
+    power,
 )
 from guppylang.std.quantum import discard, measure, qubit, s, x
 from guppylang_internals.analysis.callgraph import CallGraph
@@ -20,12 +21,159 @@ from guppylang_internals.analysis.effects import compute_effects
 from guppylang_internals.checker.modifier import (
     NO_CALL_MODIFIERS,
     CustomModifierKind,
+    ModifierContext,
+    PowerContext,
 )
 from guppylang_internals.engine import ENGINE
+from guppylang_internals.nodes import CheckedModifiedBlock
 from guppylang_internals.tys import Effect
 from guppylang_internals.tys.arg import ConstArg
 from guppylang_internals.tys.builtin import nat_type
 from guppylang_internals.tys.const import ConstValue
+
+
+def test_modifier_contexts_recorded_for_each_call_site():
+    @guppy(unitary=True)
+    def leaf(q: qubit) -> None:
+        pass
+
+    @guppy
+    def main(q: qubit, cs: array[qubit, 2], ctrl: qubit, exponent: nat) -> None:
+        leaf(q)
+        with control(cs):
+            leaf(q)
+        with dagger:
+            with control(cs):
+                with control(ctrl), dagger:
+                    leaf(q)
+        with power(exponent):
+            leaf(q)
+        with power(exponent):
+            leaf(q)
+            leaf(q)
+        with control(cs), dagger:
+            with power(exponent):
+                leaf(q)
+            leaf(q)
+
+    main.check()
+
+    size = ConstValue(nat_type(), 2)
+    contexts = ENGINE.call_info.local_modifiers_by_edge[(main.id, ()), (leaf.id, ())]
+    assert set(contexts) == {
+        NO_CALL_MODIFIERS,
+        ModifierContext(control_sizes=(size,), power_ctx=PowerContext.NotPowered),
+        ModifierContext(control_sizes=(size, 1), power_ctx=PowerContext.NotPowered),
+        ModifierContext(power_ctx=PowerContext.PoweredSingleCall),
+        ModifierContext(power_ctx=PowerContext.PoweredMultipleCalls),
+        ModifierContext(
+            daggered=True,
+            control_sizes=(size,),
+            power_ctx=PowerContext.PoweredSingleCall,
+        ),
+        ModifierContext(
+            daggered=True, control_sizes=(size,), power_ctx=PowerContext.NotPowered
+        ),
+    }
+
+
+def test_nested_modifier_contexts_preserve_multicall_power():
+    @guppy(unitary=True)
+    def leaf(q: qubit) -> None:
+        pass
+
+    @guppy
+    def main(q: qubit, cs: array[qubit, 2], ctrl: qubit, exponent: nat) -> None:
+        with power(exponent):
+            with control(cs):
+                leaf(q)
+        with power(exponent):
+            with control(cs):
+                leaf(q)
+                leaf(q)
+        with power(exponent):
+            leaf(q)
+            with control(ctrl):
+                with power(exponent):
+                    leaf(q)
+
+    main.check()
+
+    size = ConstValue(nat_type(), 2)
+    contexts = ENGINE.call_info.local_modifiers_by_edge[(main.id, ()), (leaf.id, ())]
+    assert set(contexts) == {
+        ModifierContext(
+            control_sizes=(size,), power_ctx=PowerContext.PoweredSingleCall
+        ),
+        ModifierContext(
+            control_sizes=(size,), power_ctx=PowerContext.PoweredMultipleCalls
+        ),
+        ModifierContext(power_ctx=PowerContext.PoweredMultipleCalls),
+        ModifierContext(
+            control_sizes=(1,), power_ctx=PowerContext.PoweredMultipleCalls
+        ),
+    }
+
+
+def test_single_call_under_power(validate):
+    @guppy.unitary
+    class gate:
+        @guppy
+        def __call__(q: qubit, x: int) -> None:
+            pass
+
+        @guppy
+        def powered(q: qubit, x: int, exponent: nat) -> None:
+            pass
+
+    @guppy
+    def identity(x: int) -> int:
+        return x
+
+    @guppy
+    def main(q: qubit, x: int, exponent: nat) -> None:
+        with power(exponent):
+            pass
+        with power(exponent):
+            for _ in range(2):
+                gate(q, x)
+        with power(exponent):
+            if x > 0:
+                gate(q, x)
+        with power(exponent):
+            gate(q, identity(x))
+        with power(exponent):
+            y = x
+            gate(q, y)
+        with power(exponent):
+            gate(q, x)
+        with power(exponent):
+            with power(exponent):
+                gate(q, x)
+                gate(q, x)
+
+    main.check()
+    assert ENGINE.analyzed_graph is not None
+    assert {
+        use.kind for use in ENGINE.analyzed_graph.custom_uses_by_mono_def.values()
+    } == {CustomModifierKind.POWERED}
+    checked_main = ENGINE.checked[main.id, ()]
+    blocks = [
+        stmt
+        for bb in checked_main.cfg.bbs
+        for stmt in bb.statements
+        if isinstance(stmt, CheckedModifiedBlock)
+    ]
+    assert [block.has_single_call for block in blocks] == [
+        False,
+        False,
+        False,
+        False,
+        False,
+        True,
+        True,
+    ]
+    validate(main.with_minimal_opt().compile_function(), export=False)
 
 
 @guppy.unitary

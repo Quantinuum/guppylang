@@ -1,5 +1,6 @@
 from copy import deepcopy
 
+import pytest
 from guppylang import guppy
 from guppylang_internals.analysis.modifier import (
     ConcreteCustomUse,
@@ -9,10 +10,48 @@ from guppylang_internals.checker.modifier import (
     NO_CALL_MODIFIERS,
     CustomModifierKind,
     ModifierContext,
+    PowerContext,
 )
 from guppylang_internals.definition.common import DefId
 from guppylang_internals.engine import ENGINE
 from guppylang_internals.span import Loc, Span
+
+
+@pytest.mark.parametrize("local_power", list(PowerContext))
+def test_analysis_propagates_dagger_and_controls_with_local_power(local_power):
+    root, helper, leaf = [(DefId.fresh(), ()) for _ in range(3)]
+    outer_context = ModifierContext(
+        daggered=True,
+        control_sizes=(2,),
+        power_ctx=PowerContext.PoweredSingleCall,
+    )
+    local_context = ModifierContext(
+        daggered=True, control_sizes=(1,), power_ctx=local_power
+    )
+    span = Span(Loc(__file__, 1, 1), Loc(__file__, 1, 2))
+    local_modifiers = {
+        (root, helper): {outer_context: span},
+        (helper, leaf): {local_context: span},
+    }
+    resolved_contexts = {}
+
+    def resolve(callee, context):
+        resolved_contexts[callee] = context
+        return callee, None
+
+    analyze_modifier_calls(
+        [root],
+        {root: [helper], helper: [leaf], leaf: []},
+        {},
+        local_modifiers,
+        resolve,
+    )
+
+    assert resolved_contexts == {
+        helper: outer_context,
+        leaf: ModifierContext(control_sizes=(1, 2), power_ctx=local_power),
+    }
+    assert local_modifiers[helper, leaf] == {local_context: span}
 
 
 def test_simple():
