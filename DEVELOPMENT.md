@@ -162,7 +162,6 @@ We welcome AI-assisted external contributions that add value rather than shift w
 - **Human involvement:** We expect contributors to engage meaningfully with review feedback. If you are simply forwarding our comments to an AI agent, please bear in mind that we are perfectly capable of doing that ourselves.
 - **Respect for maintainers’ time:** Our time and resources are limited. If reviewing your contribution requires more effort than implementing it ourselves, we reserve the right to close the PR without further review.
 
-
 ## :shipit: Releasing new versions
 
 Releases are managed by a custom set of workflows under `.github/workflows`
