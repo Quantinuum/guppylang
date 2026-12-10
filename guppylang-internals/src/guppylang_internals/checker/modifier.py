@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING
 
+from guppylang_internals.error import InternalGuppyError
 from guppylang_internals.tys.const import Const, ConstValue
 from guppylang_internals.tys.ty import (
     CALL_CONTROLLED_METHOD,
@@ -50,6 +51,22 @@ class CustomModifierKind(Enum):
             CustomModifierKind.CTRL_POWER_DAGGERED,
         }
 
+    def kind_without_power(self) -> "CustomModifierKind | None":
+        """Return the corresponding kind without power."""
+        match self:
+            case CustomModifierKind.CTRL_POWERED:
+                return CustomModifierKind.CONTROLLED
+            case CustomModifierKind.CTRL_POWER_DAGGERED:
+                return CustomModifierKind.CTRL_DAGGERED
+            case CustomModifierKind.POWER_DAGGERED:
+                return CustomModifierKind.DAGGERED
+            case CustomModifierKind.POWERED:
+                return None
+            case _:
+                raise InternalGuppyError(
+                    f"Expected a powered modifier kind, got {self}"
+                )
+
 
 class PowerContext(Enum):
     """Power context for a call.
@@ -60,6 +77,7 @@ class PowerContext(Enum):
     PoweredSingleCall: The call is in a powered block with one call.
     """
 
+    # Nicola: todo: fuse NotInBlock and NotPowered?
     NotInBlock = 0
     NotPowered = 1
     PoweredMultipleCalls = 2
@@ -81,29 +99,23 @@ class ModifierContext:
             assert control.qubit_num is not None
             control_sizes.append(control.qubit_num)
 
-        # NICOLA: TODO: make this cases better
         match self.power_ctx:
-            case PowerContext.NotInBlock | PowerContext.NotPowered:
-                # The single call status matters only under powered context. Thus if the
-                # context is not powered (or not a block), we just set the context based
-                # on the inner block's power.
-                if inner_block.has_power():
-                    if inner_block.has_single_call:
-                        new_power_ctx = PowerContext.PoweredSingleCall
-                    else:
-                        new_power_ctx = PowerContext.PoweredMultipleCalls
-                else:
-                    new_power_ctx = PowerContext.NotPowered
-            case PowerContext.PoweredSingleCall:
-                # If already powered single call, check inner block's call count
-                match inner_block.has_single_call:
-                    case True:
-                        new_power_ctx = PowerContext.PoweredSingleCall
-                    case False:
-                        new_power_ctx = PowerContext.PoweredMultipleCalls
             case PowerContext.PoweredMultipleCalls:
-                # Already powered multiple calls, we cannot became single calls anymore
+                # Already powered multiple calls, we cannot become single call anymore.
                 new_power_ctx = PowerContext.PoweredMultipleCalls
+            case PowerContext.NotInBlock | PowerContext.NotPowered if (
+                not inner_block.has_power()
+            ):
+                # Single-call status matters only in a powered context.
+                new_power_ctx = PowerContext.NotPowered
+            case _:
+                # Power is inherited from the outer context or introduced by the inner
+                # block. Check the inner block's call count.
+                new_power_ctx = (
+                    PowerContext.PoweredSingleCall
+                    if inner_block.has_single_call
+                    else PowerContext.PoweredMultipleCalls
+                )
 
         return ModifierContext(
             daggered=self.daggered ^ inner_block.has_dagger(),

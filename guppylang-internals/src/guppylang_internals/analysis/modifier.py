@@ -186,7 +186,9 @@ def analyze_modifier_calls(
             for local_context, call_site_span in calls:
                 # Combine modifiers inherited from the caller with those surrounding
                 # this particular call in the checked function body.
-                # NICOLA: TODO: comment about the (non)-propagation of power context
+                # Dagger and controls propagate through calls, but power is consumed
+                # by the enclosing powered block and does not distribute over the
+                # callee's body. Only the local power context is retained here.
                 effective_context = local_context.propagate_modifiers(
                     state.inherited_context
                 )
