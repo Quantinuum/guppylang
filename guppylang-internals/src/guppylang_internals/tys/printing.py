@@ -154,6 +154,18 @@ class TypePrinter:
 
     @_visit.register
     def _visit_NumericType(self, ty: NumericType, inside_row: bool) -> str:
+        from guppylang_internals.tys.builtin import (
+            float_type_def,
+            int_type_def,
+            nat_type_def,
+        )
+
+        defn = {
+            NumericType.Kind.Nat: nat_type_def,
+            NumericType.Kind.Int: int_type_def,
+            NumericType.Kind.Float: float_type_def,
+        }[ty.kind]
+        self.def_ids.setdefault(defn.name, set()).add(defn.id)
         return ty.kind.name.lower()
 
     @_visit.register
