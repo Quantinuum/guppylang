@@ -71,14 +71,11 @@ class CustomModifierKind(Enum):
 class PowerContext(Enum):
     """Power context for a call.
 
-    NotInBlock: The call is not directly in a modifier block.
-    NotPowered: The call is in a block but not powered.
+    NotPowered: The call is not in a powered block.
     PoweredMultipleCalls: The call is in a powered block with multiple calls.
     PoweredSingleCall: The call is in a powered block with one call.
     """
 
-    # Nicola: todo: fuse NotInBlock and NotPowered?
-    NotInBlock = 0
     NotPowered = 1
     PoweredMultipleCalls = 2
     PoweredSingleCall = 3
@@ -90,7 +87,7 @@ class ModifierContext:
 
     daggered: bool = False
     control_sizes: tuple[int | Const, ...] = ()
-    power_ctx: PowerContext = PowerContext.NotInBlock
+    power_ctx: PowerContext = PowerContext.NotPowered
 
     def add_modifier(self, inner_block: "ModifiedBlock") -> "ModifierContext":
         """Return a new context with the block's modifiers applied."""
@@ -103,9 +100,7 @@ class ModifierContext:
             case PowerContext.PoweredMultipleCalls:
                 # Already powered multiple calls, we cannot become single call anymore.
                 new_power_ctx = PowerContext.PoweredMultipleCalls
-            case PowerContext.NotInBlock | PowerContext.NotPowered if (
-                not inner_block.has_power()
-            ):
+            case PowerContext.NotPowered if not inner_block.has_power():
                 # Single-call status matters only in a powered context.
                 new_power_ctx = PowerContext.NotPowered
             case _:

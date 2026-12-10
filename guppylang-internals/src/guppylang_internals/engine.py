@@ -774,9 +774,6 @@ class CompilationEngine:
         self, callee: MonoDefId, modifier_ctx: ModifierContext
     ) -> tuple[MonoDefId, ConcreteCustomUse | None]:
         """Returns the resolved callee and its custom use, if one is required."""
-        # NICOLA: TODO: better, we should handle the single call thing here not in
-        # kind_required, maybe we can have a function in CustomModifierKind to get a
-        # kind from a context (with a flag if required powered or not)
         kind = modifier_ctx.kind_required()
         if kind is None:
             # No modification required
