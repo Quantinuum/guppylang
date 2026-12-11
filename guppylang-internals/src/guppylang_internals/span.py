@@ -2,6 +2,7 @@
 
 import ast
 import linecache
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import assert_never
 
@@ -202,8 +203,39 @@ def function_header_span(func_def: ast.FunctionDef) -> Span:
     raise InternalGuppyError("function_header_span: Could not find header colon")
 
 
-#: List of source lines in a file
-type SourceLines = list[str]
+class SourceLines(ABC):
+    """Source lines that can be retrieved for a given line range."""
+
+    @abstractmethod
+    def span_lines(
+        self, start_line: int, end_line: int | None, prefix_lines: int = 0
+    ) -> list[str]:
+        """Returns source lines between the given one-indexed line numbers."""
+
+
+@dataclass(frozen=True)
+class DirectContent(SourceLines):
+    """Source lines provided directly instead of read from a file."""
+
+    lines: list[str]
+
+    def span_lines(
+        self, start_line: int, end_line: int | None, prefix_lines: int = 0
+    ) -> list[str]:
+        return self.lines[start_line - prefix_lines - 1 : end_line]
+
+
+@dataclass(frozen=True)
+class DiskFile(SourceLines):
+    """Source lines loaded on demand from a file."""
+
+    file: str
+
+    def span_lines(
+        self, start_line: int, end_line: int | None, prefix_lines: int = 0
+    ) -> list[str]:
+        lines = linecache.getlines(self.file)[start_line - prefix_lines - 1 : end_line]
+        return [line.rstrip() for line in lines]
 
 
 class SourceMap:
@@ -212,22 +244,28 @@ class SourceMap:
     Can be used to look up the source code associated with a span.
     """
 
-    sources: dict[str, SourceLines]
+    _sources: dict[str, SourceLines]
 
     def __init__(self) -> None:
-        self.sources = {}
+        self._sources = {}
 
     def add_file(self, file: str, content: str | None = None) -> None:
         """Registers a new source file."""
         if content is None:
-            self.sources[file] = [line.rstrip() for line in linecache.getlines(file)]
+            self._sources[file] = DiskFile(file)
         else:
-            self.sources[file] = content.splitlines(keepends=False)
+            self._sources[file] = DirectContent(content.splitlines(keepends=False))
 
     def span_lines(self, span: Span, prefix_lines: int = 0) -> list[str]:
-        return self.sources[span.file][
-            span.start.line - prefix_lines - 1 : span.end.line
-        ]
+        return self._sources[span.file].span_lines(
+            span.start.line, span.end.line, prefix_lines
+        )
+
+    def registered(self, file: str) -> bool:
+        return file in self._sources
+
+    def all_lines(self, file: str) -> list[str]:
+        return self._sources[file].span_lines(1, None)
 
 
 DUMMY_SPAN = Span(Loc("", 0, 0), Loc("", 0, 0))
