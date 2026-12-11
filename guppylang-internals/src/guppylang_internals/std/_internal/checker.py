@@ -96,7 +96,7 @@ class ReversingChecker(CustomCallChecker):
         self_arg, self_ty = ExprSynthesizer(self.ctx).synthesize(self_arg)
         f = ENGINE.get_instance_func(self_ty, self.parse_name())
         assert f is not None
-        return f.synthesize_call([other_arg, self_arg], self.node, self.ctx)
+        return f.synthesize_call([other_arg, self_arg], [], self.node, self.ctx)
 
 
 class UnsupportedChecker(CustomCallChecker):
@@ -552,7 +552,7 @@ def to_sized_iter(
     make_sized_iter = ENGINE.get_instance_func(sized_iter_ty, "__new__")
     assert make_sized_iter is not None
     call = fake_call("__new__", iterator, [iterator])
-    sized_iter, _ = make_sized_iter.check_call([iterator], sized_iter_ty, call, ctx)
+    sized_iter, _ = make_sized_iter.check_call([iterator], [], sized_iter_ty, call, ctx)
     return sized_iter, sized_iter_ty
 
 
