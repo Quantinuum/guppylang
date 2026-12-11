@@ -25,11 +25,80 @@ from guppylang_internals.checker.modifier import (
     PowerContext,
 )
 from guppylang_internals.engine import ENGINE
+from guppylang_internals.metadata.common import NumControlQubits
 from guppylang_internals.nodes import CheckedModifiedBlock
 from guppylang_internals.tys import Effect
 from guppylang_internals.tys.arg import ConstArg
 from guppylang_internals.tys.builtin import nat_type
 from guppylang_internals.tys.const import ConstValue
+
+
+def test_custom_power_compilation_metadata(validate):
+    @guppy.unitary
+    class gate:
+        @guppy(unitary=True)
+        def __call__[m: nat](qs: array[qubit, m], x: int) -> None:
+            pass
+
+        @guppy
+        def powered[m: nat](qs: array[qubit, m], x: int, exponent: nat) -> None:
+            pass
+
+        @guppy
+        def power_daggered[m: nat](qs: array[qubit, m], x: int, exponent: nat) -> None:
+            pass
+
+        @guppy
+        def ctrl_powered[n: nat, m: nat](
+            qs: array[qubit, m], x: int, controls: array[qubit, n], exponent: nat
+        ) -> None:
+            pass
+
+        @guppy
+        def ctrl_power_daggered[n: nat, m: nat](
+            qs: array[qubit, m], x: int, controls: array[qubit, n], exponent: nat
+        ) -> None:
+            pass
+
+    @guppy(unitary=True)
+    def plain(qs: array[qubit, 3], x: int) -> None:
+        pass
+
+    @guppy
+    def main(
+        qs: array[qubit, 3], x: int, controls: array[qubit, 2], exponent: nat
+    ) -> None:
+        with power(exponent):
+            gate(qs, x)
+        with power(exponent), dagger:
+            gate(qs, x)
+        with power(exponent), control(controls):
+            gate(qs, x)
+        with power(exponent), control(controls), dagger:
+            gate(qs, x)
+        with power(exponent):
+            plain(qs, x)
+
+    package = main.with_minimal_opt().compile_function()
+    validate(package, export=False)
+    definitions = {
+        data.op.f_name: data
+        for _, data in package.modules[0].nodes()
+        if isinstance(data.op, ops.FuncDefn)
+    }
+    for method in ("powered", "power_daggered", "ctrl_powered", "ctrl_power_daggered"):
+        key = "tket." + method
+        [metadata] = [
+            data.metadata for data in definitions.values() if key in data.metadata
+        ]
+        links = metadata[key]
+        if method.startswith("ctrl_"):
+            assert isinstance(links, list)
+            assert len(links) == 1
+            assert definitions[links[0]].metadata[NumControlQubits.KEY] == 2
+        else:
+            assert isinstance(links, str)
+            assert links in definitions
 
 
 def test_modifier_contexts_recorded_for_each_call_site():
