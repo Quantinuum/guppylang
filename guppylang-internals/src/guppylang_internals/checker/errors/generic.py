@@ -8,6 +8,24 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
+class KeywordAsValueError(Error):
+    title: ClassVar[str] = "Invalid expression"
+    span_label: ClassVar[str] = (
+        "`{keyword}` is a Guppy keyword and cannot be used as a value"
+    )
+    keyword: str
+
+
+@dataclass(frozen=True)
+class KeywordOverwrittenError(Error):
+    title: ClassVar[str] = "Invalid expression"
+    span_label: ClassVar[str] = (
+        "`{keyword}` cannot be used as a Guppy keyword because it is overwritten"
+    )
+    keyword: str
+
+
+@dataclass(frozen=True)
 class UnsupportedError(Error):
     title: ClassVar[str] = "Unsupported"
     span_label: ClassVar[str] = "{things} {is_are} not supported{extra}"

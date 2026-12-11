@@ -44,6 +44,9 @@ if TYPE_CHECKING:
     from guppylang_internals.tys.parsing import TypeParsingCtx
 
 
+_RESERVED_KEYWORDS = frozenset({"comptime", "py", "dagger", "control", "power"})
+
+
 #: A "place" is a description for a storage location of a local value that users
 #: can refer to in their program.
 #:
@@ -481,6 +484,45 @@ class Context(NamedTuple):
     #: to quantum code. `None` means this depends on how the generic parameters of the
     #: function are instantiated.
     quantum_scope: bool | None = False
+
+    #: All names that are local to the current function, including names that are not
+    #: defined on the current control-flow path.
+    local_names: frozenset[str] = frozenset()
+
+    @property
+    def reserved_keywords(self) -> frozenset[str]:
+        """Names that Guppy handles as special syntax."""
+        return _RESERVED_KEYWORDS
+
+    def is_reserved_keyword(self, name: str) -> bool:
+        """Whether `name` is handled as special syntax by Guppy."""
+        return name in self.reserved_keywords
+
+    def is_reserved_keyword_standin(self, name: str, value: Any) -> bool:
+        """Whether `value` is the importable Python stand-in for `name`."""
+        if not self.is_reserved_keyword(name):
+            return False
+        import guppylang.std.lang as lang
+
+        return value is getattr(lang, name)
+
+    def is_reserved_keyword_overwritten(self, name: str) -> bool:
+        """Whether a reserved keyword has been shadowed in this context.
+
+        The importable objects in `guppylang.std.lang` are only Python stand-ins for
+        Guppy's special syntax, so importing one of them does not count as shadowing.
+        """
+        if not self.is_reserved_keyword(name):
+            return False
+        if name in self.local_names:
+            return True
+        if name not in self.globals:
+            return False
+        match self.globals[name]:
+            case PythonObject(obj=value):
+                return not self.is_reserved_keyword_standin(name, value)
+            case Definition():
+                return True
 
     @property
     def parsing_ctx(self) -> "TypeParsingCtx":

@@ -350,15 +350,29 @@ def check_bb(
 ) -> CheckedBB[Variable]:
     cfg = bb.containing_cfg
 
+    ctx = Context(
+        globals,
+        Locals({v.name: v for v in inputs}),
+        generic_args,
+        current_caller=current_caller,
+        modifier_ctx=modifier_ctx,
+        quantum_scope=quantum_scope,
+        local_names=frozenset(cfg.assigned_somewhere),
+    )
+
     # For the entry BB we have to separately check that all used variables are
     # defined. For all other BBs, this will be checked when compiling a predecessor.
     if bb == cfg.entry_bb:
         assert len(bb.predecessors) == 0
         for x, use in bb.vars.used.items():
+            # Reserved keywords are handled by the expression checker. A local that
+            # shares a keyword's name still gets the ordinary undefined variable
+            # error.
             if (
                 x not in cfg.ass_before[bb]
                 and x not in globals
                 and x not in generic_args
+                and not (ctx.is_reserved_keyword(x) and x not in ctx.local_names)
             ):
                 raise GuppyError(VarNotDefinedError(use, x))
 
@@ -371,14 +385,6 @@ def check_bb(
         raise GuppyError(_assigned_in_modifier_error(x, use, assignment))
 
     # Check the basic block
-    ctx = Context(
-        globals,
-        Locals({v.name: v for v in inputs}),
-        generic_args,
-        current_caller=current_caller,
-        modifier_ctx=modifier_ctx,
-        quantum_scope=quantum_scope,
-    )
     checked_stmts = StmtChecker(ctx, bb, return_ty).check_stmts(bb.statements)
 
     # If we branch, we also have to check the branch predicate
@@ -409,7 +415,11 @@ def check_bb(
                         err = VarNotDefinedError(use_bb.vars.used[x], x)
                     raise GuppyError(err)
             # If x is not a local, then it must be a global or generic param
-            elif x not in ctx.globals and x not in generic_args:
+            elif (
+                x not in ctx.globals
+                and x not in generic_args
+                and not ctx.is_reserved_keyword(x)
+            ):
                 raise GuppyError(VarNotDefinedError(use_bb.vars.used[x], x))
 
             # We also check that the variables assigned in a modifier block are not

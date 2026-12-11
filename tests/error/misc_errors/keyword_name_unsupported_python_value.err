@@ -1,0 +1,9 @@
+Error: Unsupported Python value (at $FILE:8:13)
+  | 
+6 | @guppy
+7 | def test() -> None:
+8 |     _value = power
+  |              ^^^^^ Python value of type `<class 'object'>` cannot be used in
+  |                    Guppy
+
+Guppy compilation failed due to 1 previous error

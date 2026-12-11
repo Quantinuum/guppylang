@@ -490,12 +490,16 @@ class ComptimeExpr(ast.expr):
     """A compile-time evaluated `py(...)` expression."""
 
     value: ast.expr
+    keyword: str
+    keyword_node: ast.Name
 
     _fields = ("value",)
 
-    def __init__(self, value: ast.expr) -> None:
+    def __init__(self, value: ast.expr, keyword_node: ast.Name) -> None:
         super().__init__()
         self.value = value
+        self.keyword = keyword_node.id
+        self.keyword_node = keyword_node
 
     # See MakeIter for explanation
     __reduce__ = object.__reduce__
