@@ -42,25 +42,33 @@ TAG_MAX_LEN = 200
 class IntOutputChecker(DefaultCallChecker):
     """Let nat values reach the unsigned output overload instead of coercing them."""
 
-    def _reject_nat(self, args: list[ast.expr]) -> None:
-        if len(args) == 2:
-            _, value_ty = ExprSynthesizer(self.ctx).synthesize(args[1])
-            if (
-                isinstance(value_ty, NumericType)
-                and value_ty.kind == NumericType.Kind.Nat
-            ):
-                expected_ty = self.func.ty.inputs[1].ty
-                raise GuppyTypeError(TypeMismatchError(args[1], expected_ty, value_ty))
+    def _check_value(self, args: list[ast.expr]) -> list[ast.expr]:
+        """Reject nat values on this signed overload.
+
+        The value argument is synthesised once here and the synthesised form is
+        passed on to the default checker, so that an argument with side effects (a
+        `comptime` expression, for example) is only evaluated once. If the argument
+        cannot be synthesised on its own because its type is only fixed by the
+        expected type, the default checker is left to deal with it as before.
+        """
+        if len(args) != 2:
+            return args
+        try:
+            value, value_ty = ExprSynthesizer(self.ctx).synthesize(args[1])
+        except GuppyError:
+            return args
+        if isinstance(value_ty, NumericType) and value_ty.kind == NumericType.Kind.Nat:
+            expected_ty = self.func.ty.inputs[1].ty
+            raise GuppyTypeError(TypeMismatchError(args[1], expected_ty, value_ty))
+        return [args[0], value]
 
     @override
     def synthesize(self, args: list[ast.expr]) -> tuple[ast.expr, Type]:
-        self._reject_nat(args)
-        return super().synthesize(args)
+        return super().synthesize(self._check_value(args))
 
     @override
     def check(self, args: list[ast.expr], ty: Type) -> tuple[ast.expr, Subst]:
-        self._reject_nat(args)
-        return super().check(args, ty)
+        return super().check(self._check_value(args), ty)
 
 
 class ArrayOutputChecker(DefaultCallChecker):
