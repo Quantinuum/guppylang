@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 from hugr.build.dfg import DefinitionBuilder, OpVar
 
-from guppylang_internals.diagnostic import Fatal, Help
+from guppylang_internals.diagnostic import Fatal, Help, Note
 from guppylang_internals.span import SourceMap
 
 if TYPE_CHECKING:
@@ -206,6 +206,10 @@ class DuplicateLinkNameError(Fatal):
     title: ClassVar[str] = "Duplicate function link name"
     message: ClassVar[str] = "Link name `{name}` is used multiple times."
     name: str
+
+    @dataclass(frozen=True)
+    class FirstUse(Note):
+        span_label: ClassVar[str] = "Link name `{name}` first used here"
 
     @dataclass(frozen=True)
     class Suggestion(Help):
