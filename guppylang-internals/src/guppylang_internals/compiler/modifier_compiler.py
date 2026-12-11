@@ -11,7 +11,10 @@ from guppylang_internals.compiler.builder import pure
 from guppylang_internals.compiler.cfg_compiler import compile_cfg
 from guppylang_internals.compiler.core import CompilerContext, DFContainer
 from guppylang_internals.compiler.expr_compiler import ExprCompiler
-from guppylang_internals.metadata.common import add_unitary_metadata
+from guppylang_internals.metadata.common import (
+    add_single_call_metadata,
+    add_unitary_metadata,
+)
 from guppylang_internals.nodes import CheckedModifiedBlock, PlaceNode
 from guppylang_internals.std._internal.compiler.array import (
     array_new,
@@ -65,6 +68,10 @@ def compile_modified_block(
     add_unitary_metadata(
         func_builder._raw.hugr[func_builder].metadata,
         modified_block.ty.unitary_flags.value,
+    )
+    add_single_call_metadata(
+        func_builder._raw.hugr[func_builder].metadata,
+        modified_block.has_single_call,
     )
 
     # compile body

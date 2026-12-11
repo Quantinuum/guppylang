@@ -9,6 +9,7 @@ from guppylang_internals.metadata.common import (
     ControlledImplementations,
     CtrlDaggeredImplementations,
     DaggeredImplementation,
+    HasSingleCall,
     NumControlQubits,
 )
 from guppylang_internals.tys.ty import UnitaryFlags
@@ -30,6 +31,44 @@ def _check_block_metadata(hugr_module: Hugr, unitary_values: list[int]) -> list:
         assert block[TketUnitaryFlags.KEY] == unitary_value
 
     return blocks
+
+
+def test_single_call_metadata():
+    @guppy(unitary=True)
+    def leaf(q: qubit) -> None:
+        pass
+
+    @guppy
+    def main(q: qubit, ctrl: qubit, exponent: nat) -> None:
+        with dagger:
+            leaf(q)
+        with control(ctrl):
+            leaf(q)
+            leaf(q)
+        with power(exponent):  # noqa: SIM117
+            with dagger:
+                leaf(q)
+        with power(exponent):
+            pass
+
+    hugr = main.with_minimal_opt().compile_function().modules[0]
+    blocks = _check_block_metadata(
+        hugr,
+        [
+            UnitaryFlags.Dagger.value,
+            UnitaryFlags.Control.value,
+            UnitaryFlags.NoFlags.value,
+            UnitaryFlags.Dagger.value,
+            UnitaryFlags.NoFlags.value,
+        ],
+    )
+    assert [block[HasSingleCall.KEY] for block in blocks] == [
+        True,
+        False,
+        True,
+        True,
+        False,
+    ]
 
 
 # Test single modifiers metadata

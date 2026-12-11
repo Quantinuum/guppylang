@@ -23,6 +23,12 @@ class MetadataUnitaryFlags(Metadata[int]):
     KEY = "tket.unitary"
 
 
+class HasSingleCall(Metadata[bool]):
+    """Whether a modifier block contains one call or one nested modifier block."""
+
+    KEY = "tket.has_single_call"
+
+
 class DaggeredImplementation(Metadata[str]):
     """stub implementation for tket.metadata.DaggeredImplementation to ensure decoupling
     between guppy and tket. See:
@@ -120,6 +126,7 @@ class FunctionMetadata:
         HugrDebugInfo.KEY,
         MetadataExpectedQubitsHint.KEY,
         MetadataUnitaryFlags.KEY,
+        HasSingleCall.KEY,
         "tket.inline",  # InlineAnnotation.KEY # Not possible for decoupled tests
         DaggeredImplementation.KEY,
         ControlledImplementations.KEY,
@@ -222,6 +229,16 @@ def add_unitary_metadata(
     if MetadataUnitaryFlags.KEY in node_metadata:
         raise GuppyError(MetadataAlreadySetError(None, MetadataUnitaryFlags.KEY))
     node_metadata[MetadataUnitaryFlags.KEY] = unitary_flag
+
+
+def add_single_call_metadata(
+    node_metadata: NodeMetadata,
+    has_single_call: bool,
+) -> None:
+    """Add the single-call flag, ensuring existing metadata isn't overwritten."""
+    if HasSingleCall.KEY in node_metadata:
+        raise GuppyError(MetadataAlreadySetError(None, HasSingleCall.KEY))
+    node_metadata[HasSingleCall.KEY] = has_single_call
 
 
 def add_custom_implementations(
