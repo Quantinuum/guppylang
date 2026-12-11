@@ -32,10 +32,43 @@ from guppylang_internals.tys import Effect
 from guppylang_internals.tys.arg import Argument, ConstArg
 from guppylang_internals.tys.builtin import get_element_type, is_array_type
 from guppylang_internals.tys.const import BoundConstVar, ConstValue
+from guppylang_internals.tys.subst import Subst
 from guppylang_internals.tys.ty import NumericType, Type
 
 #: Maximum length of a tag in the `output` function.
 TAG_MAX_LEN = 200
+
+
+class IntOutputChecker(DefaultCallChecker):
+    """Let nat values reach the unsigned output overload instead of coercing them."""
+
+    def _check_value(self, args: list[ast.expr]) -> list[ast.expr]:
+        """Reject nat values on this signed overload.
+
+        The value argument is synthesised once here and the synthesised form is
+        passed on to the default checker, so that an argument with side effects (a
+        `comptime` expression, for example) is only evaluated once. If the argument
+        cannot be synthesised on its own because its type is only fixed by the
+        expected type, the default checker is left to deal with it as before.
+        """
+        if len(args) != 2:
+            return args
+        try:
+            value, value_ty = ExprSynthesizer(self.ctx).synthesize(args[1])
+        except GuppyError:
+            return args
+        if isinstance(value_ty, NumericType) and value_ty.kind == NumericType.Kind.Nat:
+            expected_ty = self.func.ty.inputs[1].ty
+            raise GuppyTypeError(TypeMismatchError(args[1], expected_ty, value_ty))
+        return [args[0], value]
+
+    @override
+    def synthesize(self, args: list[ast.expr]) -> tuple[ast.expr, Type]:
+        return super().synthesize(self._check_value(args))
+
+    @override
+    def check(self, args: list[ast.expr], ty: Type) -> tuple[ast.expr, Subst]:
+        return super().check(self._check_value(args), ty)
 
 
 class ArrayOutputChecker(DefaultCallChecker):
