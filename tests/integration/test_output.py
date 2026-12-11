@@ -264,3 +264,31 @@ def test_output_nat_call_evaluated_once(target_platform):
     assert results.collated_shots() == [
         {"called": [True], "value": [18446744073709551615]}
     ]
+
+
+def test_comptime_value_is_evaluated_once(validate):
+    """The value argument is evaluated once, not once per type-checking pass."""
+    values = iter([111, 222])
+
+    @guppy
+    def main() -> None:
+        output("value", comptime(next(values)))
+
+    validate(main.compile())
+    assert list(values) == [222]
+
+
+def test_generic_value_stays_signed(validate):
+    """A value typed only by the expected type still reaches the signed overload."""
+
+    @guppy.declare
+    def make[T]() -> T: ...
+
+    @guppy
+    def main() -> None:
+        output("value", make())
+
+    validate(main.compile())
+    hugr = main.compile().to_str()
+    assert "(tket.result.result_int" in hugr
+    assert "(tket.result.result_uint" not in hugr
