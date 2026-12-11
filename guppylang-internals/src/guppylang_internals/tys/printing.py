@@ -1,5 +1,6 @@
 from functools import singledispatchmethod
 
+from guppylang_internals.definition.common import DefId
 from guppylang_internals.error import InternalGuppyError
 from guppylang_internals.tys.arg import Argument, ConstArg, TypeArg
 from guppylang_internals.tys.const import ComptimeConstValue, Const, ConstValue
@@ -37,11 +38,19 @@ class TypePrinter:
     # Count how often the user has picked the same name to stand for different variables
     counter: dict[str, int]
 
-    def __init__(self) -> None:
+    # Definition ids encountered for each plain user-defined type name
+    def_ids: dict[str, set[DefId]]
+
+    # Plain user-defined type names that should include their defining module
+    qualify: frozenset[str]
+
+    def __init__(self, *, qualify: frozenset[str] = frozenset()) -> None:
         self.used = {}
         self.bound_names = []
         self.existential_names = {}
         self.counter = {}
+        self.def_ids = {}
+        self.qualify = qualify
 
     def _fresh_name(self, display_name: str) -> str:
         if display_name not in self.counter:
@@ -121,10 +130,18 @@ class TypePrinter:
     def _visit_OpaqueType_StructType_EnumType(
         self, ty: OpaqueType | StructType | EnumType, inside_row: bool
     ) -> str:
+        name = ty.defn.name
+        self.def_ids.setdefault(name, set()).add(ty.defn.id)
+        if name in self.qualify:
+            from guppylang_internals.engine import DEF_STORE
+
+            frame = DEF_STORE.frames.get(ty.defn.id)
+            if frame and (module_name := frame.f_globals.get("__name__")):
+                name = f"{module_name}.{name}"
         if ty.args:
             args = ", ".join(self._visit(arg, True) for arg in ty.args)
-            return f"{ty.defn.name}[{args}]"
-        return ty.defn.name
+            return f"{name}[{args}]"
+        return name
 
     @_visit.register
     def _visit_TupleType(self, ty: TupleType, inside_row: bool) -> str:
@@ -137,6 +154,18 @@ class TypePrinter:
 
     @_visit.register
     def _visit_NumericType(self, ty: NumericType, inside_row: bool) -> str:
+        from guppylang_internals.tys.builtin import (
+            float_type_def,
+            int_type_def,
+            nat_type_def,
+        )
+
+        defn = {
+            NumericType.Kind.Nat: nat_type_def,
+            NumericType.Kind.Int: int_type_def,
+            NumericType.Kind.Float: float_type_def,
+        }[ty.kind]
+        self.def_ids.setdefault(defn.name, set()).add(defn.id)
         return ty.kind.name.lower()
 
     @_visit.register
