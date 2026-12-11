@@ -1,11 +1,11 @@
 import builtins
 import re
-import sys
 
 import pytest
 
 from guppylang.decorator import guppy
 from guppylang.std.builtins import array
+from guppylang_internals.error import GuppyComptimeError
 
 
 def test_float(validate):
@@ -33,16 +33,14 @@ def test_float(validate):
 
         # In particular, `builtins.float` doesn't work for GuppyObjects, but our mocked
         # version does
-        if sys.version_info >= (3, 15):
-            obj_qual = "guppylang_internals.tracing.object.GuppyObject"
-            err = re.escape(
-                f"{obj_qual}.__float__() must return a float, not {obj_qual}"
-            )
-        else:
-            err = re.escape(
-                "GuppyObject.__float__ returned non-float (type GuppyObject)"
-            )
-        with pytest.raises(TypeError, match=err):
+        err = re.escape(
+            "Can't convert a dynamic Guppy value of type `int` into a Python `float` "
+            "since its concrete value is not known at comptime. If the value should "
+            "be known at compile time, mark the function argument with `@comptime` "
+            "(for example `x: int @ comptime`). Otherwise, use Guppy functions to "
+            "work with the value."
+        )
+        with pytest.raises(GuppyComptimeError, match=err):
             builtins.float(x)
         return float(x)
 
@@ -79,12 +77,14 @@ def test_int(validate):
 
         # In particular, `builtins.int` doesn't work for GuppyObjects, but our mocked
         # version does
-        if sys.version_info >= (3, 15):
-            obj_qual = "guppylang_internals.tracing.object.GuppyObject"
-            err = re.escape(f"{obj_qual}.__int__() must return an int, not {obj_qual}")
-        else:
-            err = re.escape("__int__ returned non-int (type GuppyObject)")
-        with pytest.raises(TypeError, match=err):
+        err = re.escape(
+            "Can't convert a dynamic Guppy value of type `float` into a Python `int` "
+            "since its concrete value is not known at comptime. If the value should "
+            "be known at compile time, mark the function argument with `@comptime` "
+            "(for example `x: float @ comptime`). Otherwise, use Guppy functions to "
+            "work with the value."
+        )
+        with pytest.raises(GuppyComptimeError, match=err):
             builtins.int(x)
         return int(x)
 
