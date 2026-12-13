@@ -6,6 +6,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
+import numpy.typing as npt
 import tket_exts
 from guppylang_internals.compiler.builder import FunctionBuilder, OpWithEffects
 from guppylang_internals.std._internal.compiler.array import (
@@ -34,9 +36,20 @@ if TYPE_CHECKING:
     from hugr.package import Package
 
 #: Python value types accepted as entrypoint arguments.
-#: Sequences (lists, tuples, numpy arrays, etc.) are accepted for array arguments
-#: and converted to ``list`` before being passed to the selene argument provider.
-ArgValue = int | float | bool | Sequence[int] | Sequence[float] | Sequence[bool]
+#: NumPy scalars, sequences and one-dimensional NumPy arrays are converted to
+#: Python scalars and lists before being passed to the Selene argument provider.
+ArgValue = (
+    int
+    | float
+    | bool
+    | np.integer[Any]
+    | np.floating[Any]
+    | np.bool_
+    | Sequence[int | np.integer[Any]]
+    | Sequence[float | np.integer[Any] | np.floating[Any]]
+    | Sequence[bool | np.bool_]
+    | npt.NDArray[np.integer[Any] | np.floating[Any] | np.bool_]
+)
 
 
 @dataclass(frozen=True)
@@ -108,38 +121,73 @@ def _array_length(ty: Type) -> int | None:
     return None
 
 
-def _value_error(ty: Type, value: object) -> str | None:
-    """Return ``None`` if ``value`` is a valid argument of guppy type ``ty``,
-    otherwise a human-readable reason why it is not."""
+_ProviderScalar = int | float | bool
+_ProviderValue = _ProviderScalar | list[_ProviderScalar]
+
+
+def _scalar_type(ty: Type) -> str:
     if is_bool_type(ty):
-        return None if isinstance(value, bool) else "expected a `bool`"
+        return "bool"
     if isinstance(ty, NumericType):
-        match ty.kind:
-            case NumericType.Kind.Int:
-                if isinstance(value, bool):
-                    return "expected an `int`, got a `bool`"
-                return None if isinstance(value, int) else "expected an `int`"
-            case NumericType.Kind.Float:
-                if isinstance(value, bool):
-                    return "expected a `float`, got a `bool`"
-                return None if isinstance(value, (int, float)) else "expected a `float`"
-    if is_array_type(ty):
-        elem = get_element_type(ty)
-        n = _array_length(ty)
-        # str and bytes are Sequence subtypes in Python's ABC but are not valid
-        # array arguments; exclude them so they fall through to the error below.
-        if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
-            return f"expected an array of length {n}"
-        # TODO: selene's ArgProvider currently rejects empty lists; this restriction
-        # is expected to be lifted in https://github.com/Quantinuum/selene/pull/187.
-        if n is not None and len(value) != n:
-            return f"expected an array of length {n}, got {len(value)}"
-        for i, item in enumerate(value):
-            reason = _value_error(elem, item)
-            if reason is not None:
-                return f"array element {i}: {reason}"
-        return None
-    return f"unsupported argument type `{ty}`"
+        if ty.kind is NumericType.Kind.Int:
+            return "int"
+        if ty.kind is NumericType.Kind.Float:
+            return "float"
+    raise ValueError(f"unsupported argument type `{ty}`")
+
+
+def _expected_scalar(kind: str) -> str:
+    article = "an" if kind == "int" else "a"
+    return f"expected {article} `{kind}`"
+
+
+def _normalize_scalar(kind: str, value: object) -> _ProviderScalar:
+    if isinstance(value, (bool, np.bool_)):
+        if kind == "bool":
+            return bool(value)
+        found = "a `bool`"
+    elif isinstance(value, (int, np.integer)) and not isinstance(value, np.timedelta64):
+        if kind in ("int", "float"):
+            return int(value)
+        found = f"`{type(value).__name__}`"
+    elif isinstance(value, (float, np.floating)) and kind == "float":
+        return float(value)
+    else:
+        found = f"`{type(value).__name__}`"
+    raise ValueError(f"{_expected_scalar(kind)}, got {found}")
+
+
+def _normalize_value(ty: Type, value: object) -> _ProviderValue:
+    if not is_array_type(ty):
+        return _normalize_scalar(_scalar_type(ty), value)
+
+    n = _array_length(ty)
+    if isinstance(value, np.ndarray):
+        if value.ndim != 1:
+            raise ValueError(
+                f"expected a 1-D array of length {n}, got a {value.ndim}-D array"
+            )
+    elif not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
+        raise TypeError(f"expected an array of length {n}")
+
+    if n is not None and len(value) != n:
+        raise ValueError(f"expected an array of length {n}, got {len(value)}")
+    kind = _scalar_type(get_element_type(ty))
+    if isinstance(value, np.ndarray):
+        allowed = {"bool": "b", "int": "iu", "float": "iuf"}
+        if value.dtype.kind not in allowed[kind]:
+            article = "a " if value.dtype.kind == "b" else ""
+            raise ValueError(
+                f"{_expected_scalar(kind)}, got {article}`{value.dtype}` array"
+            )
+
+    result: list[_ProviderScalar] = []
+    for i, item in enumerate(value):
+        try:
+            result.append(_normalize_scalar(kind, item))
+        except (TypeError, ValueError) as error:
+            raise ValueError(f"array element {i}: {error}") from None
+    return result
 
 
 def validate_record(
@@ -147,8 +195,8 @@ def validate_record(
     record: Mapping[str, object],
     *,
     shot: int | None = None,
-) -> None:
-    """Validate a single argument record against the entrypoint signature.
+) -> dict[str, _ProviderValue]:
+    """Validate and convert one argument record to Python scalars and lists.
 
     Raises :exc:`EntrypointArgValueError` if any argument is missing, unexpected,
     or has the wrong value type. ``shot`` is included in error messages when
@@ -167,25 +215,30 @@ def validate_record(
             f"Unexpected entrypoint argument(s){where}: "
             + ", ".join(f"`{name}`" for name in extra)
         )
+    normalized: dict[str, _ProviderValue] = {}
     for spec in specs:
-        reason = _value_error(spec.ty, record[spec.name])
-        if reason is not None:
+        try:
+            normalized[spec.name] = _normalize_value(spec.ty, record[spec.name])
+        except (TypeError, ValueError) as error:
             raise EntrypointArgValueError(
-                f"Invalid value{where} for entrypoint argument `{spec.name}`: {reason}"
-            )
+                f"Invalid value{where} for entrypoint argument `{spec.name}`: {error}"
+            ) from None
+    return normalized
 
 
 def validate_per_shot_args(
     specs: Sequence[EntrypointArgSpec],
     per_shot: Sequence[Mapping[str, object]],
-) -> None:
-    """Validate a list of per-shot argument records against the signature."""
+) -> list[dict[str, _ProviderValue]]:
+    """Validate and convert each per-shot argument record."""
     if not per_shot:
         raise EntrypointArgValueError(
             "`run_per_shot` requires at least one shot's arguments."
         )
-    for shot, record in enumerate(per_shot):
+    return [
         validate_record(specs, record, shot=shot)
+        for shot, record in enumerate(per_shot)
+    ]
 
 
 def wrap_entrypoint_with_args(package: Package, arg_names: Sequence[str]) -> None:
