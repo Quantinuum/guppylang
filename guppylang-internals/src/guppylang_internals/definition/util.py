@@ -4,10 +4,10 @@ import linecache
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from types import FrameType
-from typing import TYPE_CHECKING, ClassVar, TypeGuard
+from typing import TYPE_CHECKING, ClassVar, TypeGuard, TypeVar
 
 from guppylang_internals.ast_util import AstNode, annotate_location, parse_source
-from guppylang_internals.checker.core import Globals
+from guppylang_internals.checker.core import Globals, PythonObject
 from guppylang_internals.checker.errors.generic import (
     ExpectedError,
     UnsupportedError,
@@ -23,6 +23,7 @@ from guppylang_internals.error import GuppyError, InternalGuppyError
 from guppylang_internals.frame_util import FrameSnapshot
 from guppylang_internals.ipython_inspect import is_running_ipython
 from guppylang_internals.span import SourceMap, Span, class_header_span, to_span
+from guppylang_internals.tys.errors import IllegalPythonTypeArgError
 from guppylang_internals.tys.param import Parameter
 from guppylang_internals.tys.parsing import (
     TypeParsingCtx,
@@ -321,9 +322,14 @@ def try_parse_generic_base(node: ast.expr, base_name: str) -> list[ast.expr] | N
 
 
 def extract_generic_params(
-    cls_def: ast.ClassDef, class_name: str, globals: Globals, class_kind: str
-) -> list[Parameter]:
-    """Extracts generic parameters from a class definition."""
+    cls_def: ast.ClassDef, class_name: str, globals: Globals
+) -> tuple[list[Parameter], list[ast.expr]]:
+    """Extracts generic parameters from a class definition.
+
+    This involves, for backward compatibility, looking for bases of the form
+    `Generic[T]` to turn them into parameters. The other bases are merely
+    returned.
+    """
     params: list[Parameter] = []
     params_span: Span | None = None
 
@@ -338,6 +344,7 @@ def extract_generic_params(
             params.append(param)
 
     base_params: list[Parameter] = []
+    remainder: list[ast.expr] = []
     for base in cls_def.bases:
         if elems := try_parse_generic_base(base, "Generic"):
             # Complain if there's already been a `Generic[T]` parent
@@ -356,19 +363,10 @@ def extract_generic_params(
                 err.add_sub_diagnostic(RedundantParamsError.PrevSpec(params_span))
                 raise GuppyError(err)
             base_params = params_from_ast(elems, globals)
-        elif elems := try_parse_generic_base(base, "Protocol"):
-            err = UnsupportedError(base, "Protocol base", singular=True)
-            err.add_sub_diagnostic(ProtocolHint(None))
-            raise GuppyError(err)
         else:
-            err = UnsupportedError(
-                base,
-                f"{class_kind} inheritance",
-                singular=True,
-            )
-            raise GuppyError(err)
+            remainder.append(base)
 
-    return params + base_params
+    return params + base_params, remainder
 
 
 def params_from_ast(nodes: Sequence[ast.expr], globals: Globals) -> list[Parameter]:
@@ -380,6 +378,7 @@ def params_from_ast(nodes: Sequence[ast.expr], globals: Globals) -> list[Paramet
     params: list[Parameter] = []
     params_set: set[DefId] = set()
     for node in nodes:
+        err = ExpectedError(node, "a type parameter")
         if isinstance(node, ast.Name) and node.id in globals:
             defn = globals[node.id]
             if isinstance(defn, ParamDef):
@@ -388,5 +387,11 @@ def params_from_ast(nodes: Sequence[ast.expr], globals: Globals) -> list[Paramet
                 params.append(defn.to_param(len(params)))
                 params_set.add(defn.id)
                 continue
-        raise GuppyError(ExpectedError(node, "a type parameter"))
+            elif isinstance(defn, PythonObject) and isinstance(defn.obj, TypeVar):
+                err.add_sub_diagnostic(
+                    IllegalPythonTypeArgError.UseTypeParamSyntax(
+                        None, defn.obj.__name__
+                    )
+                )
+        raise GuppyError(err)
     return params

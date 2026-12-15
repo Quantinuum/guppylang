@@ -49,6 +49,16 @@ class IllegalPythonTypeArgError(Error):
     span_label: ClassVar[str] = "Python value `{obj}` is not a valid type argument"
     obj: object
 
+    @dataclass(frozen=True)
+    class UseTypeParamSyntax(Help):
+        message: ClassVar[str] = (
+            "Declare Guppy type variables with Python 3.12 type parameter syntax "
+            "instead of `typing.TypeVar`, for example `def foo[{name}](...)` or "
+            "`class MyStruct[{name}]` (`[{name}: nat]` for a natural number), see "
+            "https://peps.python.org/pep-0695/"
+        )
+        name: str
+
 
 @dataclass(frozen=True)
 class ModuleMemberNotFoundError(Error):

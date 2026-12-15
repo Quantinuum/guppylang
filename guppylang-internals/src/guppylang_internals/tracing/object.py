@@ -27,6 +27,7 @@ from guppylang_internals.ipython_inspect import normalize_ipython_dummy_files
 from guppylang_internals.tracing.recorder import TraceOutput
 from guppylang_internals.tracing.state import get_tracing_state, tracing_active
 from guppylang_internals.tracing.util import capture_guppy_errors, hide_trace
+from guppylang_internals.tys.builtin import is_frozenarray_type
 from guppylang_internals.tys.ty import EnumType, FunctionType, StructType, Type
 
 # Mapping from unary dunder method to display name of the operation
@@ -350,6 +351,16 @@ class GuppyObject(DunderMixin):
         return self
 
     @hide_trace
+    def __getitem__(self, item: Any) -> Any:
+        # Frozenarrays unpacking isn't supported in Hugr, so we emit an apology
+        # in the meantime
+        if is_frozenarray_type(self._ty):
+            raise GuppyComptimeError(
+                "Subscripting a frozenarray in a comptime context is not supported yet"
+            )
+        raise RuntimeError("Subscripting an unknown object shouldn't have happened")
+
+    @hide_trace
     def __getattr__(self, key: str) -> Any:
         # Guppy objects don't have fields (structs are treated separately below), so the
         # only attributes we have to worry about are methods.
@@ -482,6 +493,25 @@ class GuppyStructObject(DunderMixin):
         else:
             err = f"Expression of struct type `{self._ty}` has no attribute `{key}`"
             raise AttributeError(err)
+
+    @hide_trace
+    def __getitem__(self, item: Any) -> Any:
+        func = ENGINE.get_instance_func(self._ty, "__getitem__")
+        if func is None:
+            raise GuppyComptimeError(
+                f"Expression of struct type `{self._ty}` is not subscriptable"
+            )
+        return TracingDefMixin(func)(self, item)
+
+    @hide_trace
+    def __setitem__(self, item: Any, value: Any) -> None:
+        func = ENGINE.get_instance_func(self._ty, "__setitem__")
+        if func is None:
+            raise GuppyComptimeError(
+                f"Expression of struct type `{self._ty}` does not support item "
+                "assignment"
+            )
+        TracingDefMixin(func)(self, item, value)
 
     @hide_trace
     def __iter__(self) -> Any:

@@ -1,12 +1,11 @@
-import ast
 from collections import defaultdict
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager, suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 from types import FrameType
-from typing import TYPE_CHECKING, ClassVar, assert_never, cast
+from typing import TYPE_CHECKING, ClassVar, NoReturn, assert_never, cast
 
 import hugr
 import hugr.build.function as hf
@@ -23,7 +22,7 @@ from guppylang_internals.analysis.callgraph import CallGraph
 from guppylang_internals.analysis.effects import compute_effects
 from guppylang_internals.analysis.modifier import (
     ConcreteCustomUse,
-    EdgeWithModifierContext,
+    ModifierAnalysisResult,
     analyze_modifier_calls,
 )
 from guppylang_internals.checker.modifier import (
@@ -93,9 +92,6 @@ from guppylang_internals.tys.printing import TypePrinter
 from guppylang_internals.tys.qubit import is_qubit_ty, qubit_ty
 from guppylang_internals.tys.subst import Inst, is_concrete_inst
 from guppylang_internals.tys.ty import (
-    CALL_CONTROLLED_METHOD,
-    CALL_CTRL_DAGGERED_METHOD,
-    CALL_DAGGERED_METHOD,
     BoundTypeVar,
     EnumType,
     ExistentialTypeVar,
@@ -155,6 +151,26 @@ MonoDefId = tuple[DefId, Inst]
 
 #: An edge in the monomorphized call graph, represented as `(caller, callee)`.
 CallGraphEdge = tuple[MonoDefId, MonoDefId]
+
+
+@dataclass
+class CallInfo:
+    """Call graph, load graph, modifier uses, and effects recorded during checking.
+
+    Only checking populates these records. Analysis reads them without replacing
+    original edges, propagating modifier labels into them, or changing local effects.
+    """
+
+    #: Original callees of each checked specialization, without duplicates.
+    call_graph: dict[MonoDefId, set[MonoDefId]] = field(default_factory=dict)
+    #: Original function-value dependencies of each checked specialization.
+    load_graph: dict[MonoDefId, set[MonoDefId]] = field(default_factory=dict)
+    #: Effects recorded locally during checking, before call-effect propagation.
+    func_effects: dict[MonoDefId, set["Effect"]] = field(default_factory=dict)
+    #: Local modifier contexts on each call edge, with representative diagnostic spans.
+    local_modifiers_by_edge: dict[CallGraphEdge, dict[ModifierContext, Span]] = field(
+        default_factory=dict
+    )
 
 
 class CompilationStage(Enum):
@@ -300,6 +316,9 @@ class CompilationEngine:
     The engine maintains a worklist of definitions that still need to be checked and
     makes sure that all dependencies are compiled.
 
+    ``reset=False`` retains checked definitions and ``call_info``. The modifier
+    analysis graph is computed from scratch each time.
+
     See `ENGINE` for the singleton instance of this class.
     """
 
@@ -315,21 +334,12 @@ class CompilationEngine:
 
     to_compile_worklist: dict[MonoDefId, CheckedDef]
 
-    #: Call graph mapping from each checked function specialization to list of callees.
-    #: Populated during type checking as calls are checked.
-    call_graph: dict[MonoDefId, list[MonoDefId]]
-    #: Mapping from each checked function specialization to functions loaded/referenced
-    #: by it.
-    load_graph: dict[MonoDefId, set[MonoDefId]]
-    func_effects: dict[MonoDefId, set["Effect"]]
-    #: Distinct modifier contexts used on each monomorphized call-graph edge. The value
-    #: stores one representative call site span for diagnostics in
-    #: analysis.modifier._check_recursive_custom_uses
-    local_modifiers_by_edge: dict[CallGraphEdge, dict[ModifierContext, Span]]
-    #: Resolved calls indexed by their raw edge and effective propagated context.
-    resolved_modified_calls: dict[EdgeWithModifierContext, MonoDefId]
-    #: Concrete custom modifier uses indexed by custom-definition monomorphization.
-    custom_uses_by_mono_def: dict[MonoDefId, ConcreteCustomUse]
+    #: Original graph, effect, and modifier information recorded during checking.
+    #: Mutated only during checking, before analyzed_graph is computed.
+    call_info: CallInfo
+    #: Resolved graphs and custom uses from the last completed check().
+    #: Compilation reads this snapshot; reset() clears it; check() recomputes it.
+    analyzed_graph: ModifierAnalysisResult | None
 
     # Cached compilation infrastructure (lazy-initialized, program-independent)
     _base_resolve_registry: ExtensionRegistry | None = None
@@ -381,16 +391,13 @@ class CompilationEngine:
         self.to_check_worklist = {}
         self.generic_to_check_worklist = {}
         self.types_to_check_worklist = {}
-        self.call_graph = {}
-        self.load_graph = {}
-        self.func_effects = {}
-        self.local_modifiers_by_edge = {}
-        self.resolved_modified_calls = {}
-        self.custom_uses_by_mono_def = {}
+        self.call_info = CallInfo()
+        self.analyzed_graph = None
 
     def register_load(self, owner: MonoDefId, target: MonoDefId) -> None:
         """Records a function-value dependency, without propagating call effects."""
-        self.load_graph[owner].add(target)
+        self.assert_stage(CompilationStage.CHECK, "update call information")
+        self.call_info.load_graph[owner].add(target)
 
     def register_call(
         self,
@@ -401,28 +408,45 @@ class CompilationEngine:
     ) -> None:
         """Registers a function call in the call graph. If the callee is a
         `CallableEffects` then also registers those effects for that callee."""
+        self.assert_stage(CompilationStage.CHECK, "update call information")
         # current_caller is not set for e.g. comptime but should be here:
         assert ctx.current_caller is not None
-        assert ctx.current_caller in self.call_graph
-        self.call_graph[ctx.current_caller].append((callee.id, inst))
+        assert ctx.current_caller in self.call_info.call_graph
+        self.call_info.call_graph[ctx.current_caller].add((callee.id, inst))
         if isinstance(callee, CallableEffects):
             self.register_effects((callee.id, inst), callee.call_effects)
         # Record the modifier context under which the call is performed
         callee_mono_def_id: MonoDefId = (callee.id, inst)
         edge = (ctx.current_caller, callee_mono_def_id)
-        modifier_contexts = self.local_modifiers_by_edge.setdefault(edge, {})
+        modifier_contexts = self.call_info.local_modifiers_by_edge.setdefault(edge, {})
         modifier_contexts.setdefault(ctx.modifier_ctx, to_span(call_node))
 
     def register_effects(self, func: MonoDefId, effects: "Iterable[Effect]") -> None:
         """Registers known effects for a function, for when the effects cannot be
         attributed to some concrete callee (i.e. with its own MonoDefId)."""
-        self.func_effects.setdefault(func, set()).update(effects)
+        self.assert_stage(CompilationStage.CHECK, "update call information")
+        self.call_info.func_effects.setdefault(func, set()).update(effects)
+
+    def _invalidate_analysis(self) -> None:
+        """Invalidates all intermediate analysis results cached in the compiler.
+        Call this before starting fresh checking or compilation phases; the results
+        would be stale either way."""
+        self.analyzed_graph = None
 
     def assert_stage(self, stage: CompilationStage, context: str) -> None:
         if self._stage != stage:
             raise CompilationStageError(
                 context, actual_stage=self._stage, expected_stage=stage
             )
+        match stage:
+            case CompilationStage.CHECK:
+                assert self.analyzed_graph is None, (
+                    "Call information must not change after analysis"
+                )
+            case CompilationStage.COMPILE:
+                assert self.analyzed_graph is not None, (
+                    "analyzed_graph is None, thus checking is not complete"
+                )
 
     @pretty_errors
     def get_parsed(self, id: DefId) -> ParsedDef:
@@ -437,6 +461,7 @@ class CompilationEngine:
             return self.parsed[id]
 
         if self._stage == CompilationStage.NONE:
+            self._invalidate_analysis()
             with self._in_stage(CompilationStage.CHECK):
                 return self.get_parsed(id)
 
@@ -501,6 +526,7 @@ class CompilationEngine:
             return self.checked[id, mono_args]
 
         if self._stage == CompilationStage.NONE:
+            self._invalidate_analysis()
             with self._in_stage(CompilationStage.CHECK):
                 return self.get_checked(id, mono_args)
 
@@ -523,6 +549,9 @@ class CompilationEngine:
                 DEF_STORE.register_def(method_def, DEF_STORE.frames[id])
                 DEF_STORE.register_type_member(defn.id, method_def.name, method_def.id)
 
+        if isinstance(defn, CheckedStructDef):
+            defn.post_validate()
+
         return defn
 
     def register_generic_use(self, defn: CheckableGenericDef, type_args: Inst) -> None:
@@ -541,9 +570,10 @@ class CompilationEngine:
         Thus, used to indicate the def is of a kind for which we wish to track calls
         (i.e. a user-defined function), even if it doesn't actually contain any.
         """
-        assert mono_id not in self.call_graph
-        self.call_graph[mono_id] = []
-        self.load_graph[mono_id] = set()
+        self.assert_stage(CompilationStage.CHECK, "update call information")
+        assert mono_id not in self.call_info.call_graph
+        self.call_info.call_graph[mono_id] = set()
+        self.call_info.load_graph[mono_id] = set()
 
     def get_type_defn(self, ty: Type | TypeDef) -> TypeDef | None:
         """Convert a Type | TypeDef to a TypeDef."""
@@ -641,6 +671,8 @@ class CompilationEngine:
         #  need to store and check if any dependencies have changed.
         if reset:
             self.reset()
+        # Recompute analysis for these entry points, even when retaining checked data.
+        self.analyzed_graph = None
 
         # We allow generic functions as checking entrypoints as long as we don't run
         # into a check that requires monomorphization. For this, we check a version
@@ -673,19 +705,17 @@ class CompilationEngine:
         # fixed point.
         self._drain_check_worklists()
         while True:
-            modifier_analysis = analyze_modifier_calls(
+            program_graph = analyze_modifier_calls(
                 entry_points,
-                self.call_graph,
-                self.load_graph,
-                self.local_modifiers_by_edge,
+                self.call_info.call_graph,
+                self.call_info.load_graph,
+                self.call_info.local_modifiers_by_edge,
                 self._resolve_modified_call,
             )
-            self.resolved_modified_calls = modifier_analysis.resolved_calls
-            self.custom_uses_by_mono_def = modifier_analysis.custom_uses_by_mono_def
             if not self._register_custom_modifier_monomorphizations(
-                self.custom_uses_by_mono_def.values()
+                program_graph.custom_uses_by_mono_def.values()
             ):
-                self.call_graph = modifier_analysis.expanded_calls
+                self.analyzed_graph = program_graph
                 break
             self._drain_check_worklists()
 
@@ -827,13 +857,16 @@ class CompilationEngine:
         self.check(def_ids, reset=reset)
         assert self._stage == CompilationStage.NONE, "Checking should have reset stage"
         with self._in_stage(CompilationStage.COMPILE):
-            return self._compile_impl(def_ids)
+            return self._compile_impl(def_ids, context)
 
     def _compile_impl(
-        self, def_ids: list[DefId]
+        self, def_ids: list[DefId], context: str
     ) -> tuple[ModulePointer, list[CompiledDef]]:
-        callgraph = CallGraph(self.call_graph)
-        effects = compute_effects(callgraph, self.func_effects)
+        self.assert_stage(CompilationStage.COMPILE, context)
+        analyzed_graph = self.analyzed_graph
+        assert analyzed_graph is not None
+        call_graph = CallGraph(analyzed_graph.call_graph)
+        effects = compute_effects(call_graph, self.call_info.func_effects)
 
         # Prepare Hugr for this module
         graph = hf.Module()
@@ -851,7 +884,7 @@ class CompilationEngine:
             graph,
             set(def_ids),
             effects,
-            self.custom_uses_by_mono_def,
+            analyzed_graph.custom_uses_by_mono_def,
             StringTable(),
         )
         requested_defs = []
@@ -917,6 +950,10 @@ class CompilationEngine:
             for ext in used_extensions_result.used_extensions.extensions
             if ext.name not in std_ext_names
         ]
+        if self.analyzed_graph is not analyzed_graph:
+            raise InternalGuppyError(
+                "Call information changed during compilation; checking must run again"
+            )
         return (
             ModulePointer(
                 Package(modules=[graph.hugr], extensions=packaged_extensions), 0
@@ -1055,11 +1092,24 @@ class CustomModifiedDefSignatureError(Error):
             "parent function."
         )
 
+    class PoweredNote(Note):
+        message: ClassVar[str] = (
+            "A custom `{implementation}` implementation must have its parent "
+            "function's signature followed by a final `nat` exponent input."
+        )
+
     class ControlledNote(Note):
         message: ClassVar[str] = (
             "A custom `{implementation}` implementation must have its parent "
             "function's signature followed by an `array[qubit, n]` input containing "
             "the control qubits."
+        )
+
+    class ControlledPoweredNote(Note):
+        message: ClassVar[str] = (
+            "A custom `{implementation}` implementation must have its parent function's"
+            " signature, followed by an `array[qubit, n]` control input for controlled "
+            "implementations, and a final `nat` exponent input."
         )
 
 
@@ -1068,125 +1118,144 @@ def _check_modified_def_signature(
 ) -> None:
     """Checks that a custom modified definition has a signature compatible with its
     parent:
-    - `daggered`: must have exactly the same signature as the parent.
-    - `controlled` / `ctrl_daggered`: must have the parent's signature extended
+    - If only daggered: must have exactly the same signature as the parent.
+    - If controlled: must have the parent's signature extended
       with a `array[qubit, n]` input holding the control qubits.
+    - If powered: additionally take a final runtime `nat` exponent.
     """
-    if parsed_modified_def.name == CALL_DAGGERED_METHOD:
-        daggered_ty = parsed_modified_def.ty
-        if unify(parent_ty, daggered_ty, {}) is None:
-            err = CustomModifiedDefSignatureError(
-                parsed_modified_def.defined_at,
-                implementation=CALL_DAGGERED_METHOD,
-                expected_signature=f"{parent_ty}",
-                actual_signature=daggered_ty,
-            )
-            err.add_sub_diagnostic(CustomModifiedDefSignatureError.DaggeredNote(None))
-            raise GuppyError(err)
-    elif (
-        parsed_modified_def.name == CALL_CONTROLLED_METHOD
-        or parsed_modified_def.name == CALL_CTRL_DAGGERED_METHOD
-    ):
-        _check_controlled_def_signature(
-            parsed_modified_def.ty,
-            parent_ty,
-            parsed_modified_def.defined_at,
-            parsed_modified_def.name,
-        )
-    else:
-        raise InternalGuppyError(
-            f"Unexpected modified def name: {parsed_modified_def.name}"
+    kind = CustomModifierKind(parsed_modified_def.name)
+    expected_ty = _expected_signature(parent_ty, kind)
+    remaining_ty = parsed_modified_def.ty
+    # Check that the number of inputs and params match
+    if len(remaining_ty.inputs) != len(expected_ty.inputs) or len(
+        remaining_ty.params
+    ) != len(expected_ty.params):
+        _raise_signature_error(parsed_modified_def, expected_ty, kind)
+
+    # If the modifier takes a power, the last input should be the exponent
+    if kind.takes_power:
+        exponent = remaining_ty.inputs[-1]
+        if exponent.ty != nat_type() or exponent.flags != InputFlags.NoFlags:
+            _raise_signature_error(parsed_modified_def, expected_ty, kind)
+        remaining_ty = FunctionType(
+            remaining_ty.inputs[:-1],
+            remaining_ty.output,
+            remaining_ty.params,
+            remaining_ty.comptime_args,
+            remaining_ty.unitary_flags,
         )
 
+    # If the modifier takes controls, the last input (before an eventual exponent)
+    # should be the control array
+    if kind.takes_controls:
+        without_controls = _strip_control_input(remaining_ty)
+        if without_controls is None:
+            _raise_signature_error(parsed_modified_def, expected_ty, kind)
+        remaining_ty = without_controls
+        # Apply the same parameter normalization to the parent.
+        parent_ty = parent_ty.instantiate_partial([None] * len(parent_ty.params))
 
-def _check_controlled_def_signature(
-    modified_ty: FunctionType,
-    parent_ty: FunctionType,
-    defined_at: ast.FunctionDef,
-    implementation: str,
-) -> None:
+    if unify(parent_ty, remaining_ty, {}) is None:
+        _raise_signature_error(parsed_modified_def, expected_ty, kind)
 
-    def signature_error() -> GuppyError:
-        control_param = ConstParam(len(parent_ty.params), "n", nat_type())
-        control_input = FuncInput(
-            array_type(
-                qubit_ty(),
-                BoundConstVar(control_param.ty, control_param.name, control_param.idx),
-            ),
-            InputFlags.Inout,
-            "_controls" if parent_ty.input_names is not None else None,
-        )
-        expected_signature = str(
-            FunctionType(
-                [*parent_ty.inputs, control_input],
-                parent_ty.output,
-                [*parent_ty.params, control_param],
-                parent_ty.comptime_args,
-                parent_ty.unitary_flags,
-            )
-        )
-        err = CustomModifiedDefSignatureError(
-            defined_at,
-            implementation=implementation,
-            expected_signature=expected_signature,
-            actual_signature=modified_ty,
-        )
-        err.add_sub_diagnostic(CustomModifiedDefSignatureError.ControlledNote(None))
-        return GuppyError(err)
 
+def _strip_control_input(ty: FunctionType) -> FunctionType | None:
+    """Remove the borrowed control array and its size parameter if both are valid.
+    Return None otherwise."""
+    controls = ty.inputs[-1]
     if (
-        len(modified_ty.inputs) != len(parent_ty.inputs) + 1
-        or len(modified_ty.params) != len(parent_ty.params) + 1
-    ):
-        # Wrong number of inputs or parameters
-        raise signature_error()
-
-    last_input_ty = modified_ty.inputs[-1].ty
-    if (
-        not is_array_type(last_input_ty)
-        or not is_qubit_ty(get_element_type(last_input_ty))
-        or modified_ty.inputs[-1].flags != InputFlags.Inout
+        controls.flags != InputFlags.Inout
+        or not is_array_type(controls.ty)
+        or not is_qubit_ty(get_element_type(controls.ty))
     ):
         # The last input must be an array of qubits with Inout flags
-        raise signature_error()
+        return None
 
-    control_count = get_array_length(last_input_ty)
-    if not isinstance(control_count, BoundConstVar):
-        # The array length must be a bound constant variable
-        # (i.e. the array length is generic)
-        raise signature_error()
+    count_length = get_array_length(controls.ty)
+    if not isinstance(count_length, BoundConstVar):
+        # The control count must be a generic parameter, as in array[qubit, n].
+        return None
+    if not 0 <= count_length.idx < len(ty.params):
+        # Ensure the control count refers to a valid parameter. E.g, given:
+        # @guppy.unitary
+        # class Gate[n: nat]:
+        #     @guppy
+        #     def __call__(qs: array[qubit, n]) -> None: ...
+        #     @guppy
+        #     def controlled[m: nat, n: nat](
+        #         qs: array[qubit, m], controls: array[qubit, n]
+        #     ) -> None: ...
+        # The method's n shadows the class's n. It keeps index 2 from [n, m, n],
+        # but the parameter table has only two entries after resolving names.
+        return None
+    param = ty.params[count_length.idx]
+    if not isinstance(param, ConstParam) or param.to_bound() != ConstArg(count_length):
+        return None
 
-    assert 0 <= control_count.idx < len(modified_ty.params)
-    control_param = modified_ty.params[control_count.idx]
-    if not isinstance(
-        control_param, ConstParam
-    ) or control_param.to_bound() != ConstArg(control_count):
-        # `control_count` is the number of control qubits;
-        # `control_param` is the parameter in the implementation's signature.
-        # `control_param` must be a constant parameter with the same type and
-        # index as `control_count`.
-        raise signature_error()
-
-    # Renumber the remaining parameters, keeping control references
-    # outside their range so they cannot match a parent parameter.
-    normalized_ty = modified_ty.instantiate_partial(
-        [
-            param.to_bound(len(parent_ty.params)) if i == control_count.idx else None
-            for i, param in enumerate(modified_ty.params)
-        ]
+    # The control parameter can appear anywhere in the declaration. Shift it
+    # beyond the parent's parameters so other references to it cannot match.
+    args: list[ConstArg | None] = [None] * len(ty.params)
+    args[count_length.idx] = param.to_bound(len(ty.params) - 1)
+    normalized = ty.instantiate_partial(args)
+    return FunctionType(
+        normalized.inputs[:-1],
+        normalized.output,
+        normalized.params,
+        normalized.comptime_args,
+        normalized.unitary_flags,
     )
-    ty_wo_controllers = FunctionType(
-        normalized_ty.inputs[:-1],
-        normalized_ty.output,
-        normalized_ty.params,
-        normalized_ty.comptime_args,
-        normalized_ty.unitary_flags,
+
+
+def _expected_signature(
+    parent_ty: FunctionType, kind: CustomModifierKind
+) -> FunctionType:
+    """Build the expected signature for a custom modifier method."""
+    # Input names are not part of a signature and may collide with modifier inputs.
+    inputs = [FuncInput(inp.ty, inp.flags) for inp in parent_ty.inputs]
+    params = list(parent_ty.params)
+    if kind.takes_controls:
+        control_param = ConstParam(len(params), "n", nat_type())
+        params.append(control_param)
+        inputs.append(
+            FuncInput(
+                array_type(qubit_ty(), control_param.to_bound().const),
+                InputFlags.Inout,
+            )
+        )
+    if kind.takes_power:
+        inputs.append(FuncInput(nat_type(), InputFlags.NoFlags))
+    return FunctionType(
+        inputs,
+        parent_ty.output,
+        params,
+        parent_ty.comptime_args,
+        parent_ty.unitary_flags,
     )
-    # Apply the same normalization without removing parent parameters.
-    normalized_parent_ty = parent_ty.instantiate_partial([None] * len(parent_ty.params))
-    if unify(ty_wo_controllers, normalized_parent_ty, {}) is None:
-        # The function type without controllers must unify with the __call__ type
-        raise signature_error()
+
+
+def _raise_signature_error(
+    parsed_modified_def: "ParsedFunctionDef",
+    expected_ty: FunctionType,
+    modifier_kind: CustomModifierKind,
+) -> NoReturn:
+    err = CustomModifiedDefSignatureError(
+        parsed_modified_def.defined_at,
+        implementation=modifier_kind.value,
+        expected_signature=str(expected_ty),
+        actual_signature=parsed_modified_def.ty,
+    )
+    if modifier_kind.takes_controls and modifier_kind.takes_power:
+        err.add_sub_diagnostic(
+            CustomModifiedDefSignatureError.ControlledPoweredNote(None)
+        )
+    elif modifier_kind.takes_controls:
+        err.add_sub_diagnostic(CustomModifiedDefSignatureError.ControlledNote(None))
+    elif modifier_kind.takes_power:
+        err.add_sub_diagnostic(CustomModifiedDefSignatureError.PoweredNote(None))
+    else:
+        err.add_sub_diagnostic(CustomModifiedDefSignatureError.DaggeredNote(None))
+
+    raise GuppyError(err)
 
 
 ENGINE: CompilationEngine = CompilationEngine()

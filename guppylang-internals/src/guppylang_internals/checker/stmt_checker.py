@@ -11,9 +11,9 @@ annotated.
 import ast
 import functools
 from collections.abc import Iterable, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from itertools import takewhile
-from typing import cast
+from typing import ClassVar, cast
 
 from guppylang_internals.ast_util import (
     AstVisitor,
@@ -34,6 +34,7 @@ from guppylang_internals.checker.core import (
     Variable,
 )
 from guppylang_internals.checker.errors.generic import UnsupportedError
+from guppylang_internals.checker.errors.linearity import PlaceNotUsedError
 from guppylang_internals.checker.errors.type_errors import (
     AssignFieldTypeMismatchError,
     AssignNonPlaceHelp,
@@ -54,8 +55,10 @@ from guppylang_internals.checker.expr_checker import (
     check_place_assignable,
     register_effects,
     synthesize_comprehension,
+    try_coerce_to,
 )
 from guppylang_internals.checker.modifier import ModifierContext
+from guppylang_internals.diagnostic import Help
 from guppylang_internals.engine import ENGINE
 from guppylang_internals.error import (
     GuppyError,
@@ -66,6 +69,7 @@ from guppylang_internals.error import (
 from guppylang_internals.nodes import (
     AnyUnpack,
     ArrayUnpack,
+    CoercedAssign,
     DesugaredArrayComp,
     IterableUnpack,
     MakeIter,
@@ -159,8 +163,8 @@ class StmtChecker(AstVisitor[BBStatement]):
 
     @_check_assign.register
     def _check_field_assign(
-        self, lhs: ast.Attribute, _rhs: ast.expr, rhs_ty: Type
-    ) -> PlaceNode:
+        self, lhs: ast.Attribute, rhs: ast.expr, rhs_ty: Type
+    ) -> PlaceNode | CoercedAssign:
         # Unfortunately, the `attr` is just a string,  not an AST node, so we
         # have to compute its span by hand. This is fine since linebreaks are
         # not allowed in the identifier following the `.`
@@ -172,10 +176,21 @@ class StmtChecker(AstVisitor[BBStatement]):
             raise GuppyTypeError(AttributeNotFoundError(attr_span, struct_ty, attr))
         field = struct_ty.field_dict[attr]
         # TODO: In the future, we could infer some type args here
+        # Coerce a synthetic input rather than the original RHS. This also works
+        # for fields nested in an unpacking pattern, where the incoming value is
+        # supplied by the assignment compiler rather than an expression node.
+        tmp_rhs_var = with_loc(
+            rhs, with_type(rhs_ty, PlaceNode(Variable(next(tmp_vars), rhs_ty, rhs)))
+        )
+        coerced = None
         if field.ty != rhs_ty:
-            # TODO: Get hold of a span for the RHS and use a regular `TypeMismatchError`
-            #  instead (maybe with a custom hint).
-            raise GuppyTypeError(AssignFieldTypeMismatchError(attr_span, rhs_ty, field))
+            coerced = try_coerce_to(rhs_ty, field.ty, tmp_rhs_var, self.ctx)
+            if coerced is None:
+                # TODO: Get hold of a span for the RHS and use a regular
+                # `TypeMismatchError` instead (maybe with a custom hint).
+                raise GuppyTypeError(
+                    AssignFieldTypeMismatchError(attr_span, rhs_ty, field)
+                )
         if not isinstance(value, PlaceNode):
             # For now we complain if someone tries to assign to something that is not a
             # place, e.g. `f().a = 4`. This would only make sense if there is another
@@ -189,7 +204,12 @@ class StmtChecker(AstVisitor[BBStatement]):
             raise GuppyTypeError(StructImmutableError(lhs, struct_ty))
         place = FieldAccess(value.place, struct_ty.field_dict[attr], lhs)
         place = check_place_assignable(place, self.ctx, lhs, "assignable")
-        return with_loc(lhs, with_type(rhs_ty, PlaceNode(place=place)))
+        target = with_loc(lhs, with_type(field.ty, PlaceNode(place=place)))
+        if coerced is not None:
+            return with_loc(
+                lhs, with_type(rhs_ty, CoercedAssign(target, coerced, tmp_rhs_var))
+            )
+        return target
 
     @_check_assign.register
     def _check_subscript_assign(
@@ -219,6 +239,13 @@ class StmtChecker(AstVisitor[BBStatement]):
         item_expr, item_ty = self._synth_expr(lhs.slice)
         item = Variable(next(tmp_vars), item_ty, item_expr)
         place = SubscriptAccess(value.place, item, rhs_ty, item_expr)
+
+        if not element_ty.copyable or not element_ty.droppable:
+            # Note that we could support elements that are not copyable (i.e. affine)
+            # by extending compiler https://github.com/Quantinuum/guppylang/issues/2638.
+            err = PlaceNotUsedError(lhs, place)
+            err.add_sub_diagnostic(ArrayPutFix(None))
+            raise GuppyTypeError(err)
 
         # Calling `check_place_assignable` makes sure that `__setitem__` is implemented
         place = check_place_assignable(place, self.ctx, lhs, "assignable")
@@ -507,6 +534,13 @@ class StmtChecker(AstVisitor[BBStatement]):
 
     def visit_Continue(self, node: ast.Continue) -> None:
         raise InternalGuppyError("Control-flow statement should not be present here.")
+
+
+@dataclass(frozen=True)
+class ArrayPutFix(Help):
+    message: ClassVar[str] = (
+        "Use `put` to fail (panic) at runtime if the slot is already occupied"
+    )
 
 
 def all_equal[T](xs: Iterable[T]) -> bool:

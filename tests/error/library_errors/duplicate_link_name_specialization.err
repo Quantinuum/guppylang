@@ -1,0 +1,8 @@
+Fatal: Link name
+`tests.error.library_errors.duplicate_link_name_specialization.identity$int` is
+used multiple times.
+
+Help: Choose a different name in `@link_name` so that each function has a unique
+link name.
+
+Guppy compilation failed due to 1 previous error

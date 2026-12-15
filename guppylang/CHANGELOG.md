@@ -14,6 +14,134 @@ This changelog documents user-facing changes to the Guppy language excluding cha
 
 As of version `1.0.0`, the Guppy language is considered stable. An extended changelog for this version can be found [here](#101-2026-08-03).
 
+## [1.3.0](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.3.0-rc1...guppylang-v1.3.0) (2026-12-07)
+
+Note that in (#2652)([d8d001b](https://github.com/Quantinuum/guppylang/commit/d8d001b7eb12be302ec89d9960227a1c498efca9)), we discovered that a language pattern involving array subscript assignments with non-droppable types was unintentionally allowed at compile time, subsequently failing at runtime. This pattern was discouraged in the documentation (alternative patterns were promoted), but this is technically breaking to the compilation of some user programs. We recommend using `.take` / `.put` for reassigning array subscripts with non-droppable types.
+
+### Bug Fixes
+
+* Weakly order panics between integer divisions with effects (#2613)([4f7a786](https://github.com/Quantinuum/guppylang/commit/4f7a786c57ac6d0f292e1590bb575528cee98178))
+* Detect linearity-violating array assignments at compile-time (#2652)([d8d001b](https://github.com/Quantinuum/guppylang/commit/d8d001b7eb12be302ec89d9960227a1c498efca9))
+* Support subscript access to structs at comptime (#2648)([6bb41b1](https://github.com/Quantinuum/guppylang/commit/6bb41b1f41d79c6c3bf130c0acf37e7bc1f1ff43))
+* Handle signed divisors in integer division (#2535)([64a90be](https://github.com/Quantinuum/guppylang/commit/64a90bef983b9cc828937c27ce765d4acd8e48b8))
+* Restrict `empty_array` to non-copyable types (#2527)([9a91a13](https://github.com/Quantinuum/guppylang/commit/9a91a13729c7c6d5632b790f8c4f7ce26130526c))
+* @guppy.overload for struct dunder methods (#2439)([ba62d21](https://github.com/Quantinuum/guppylang/commit/ba62d217f3f3cbb7b0f369ae5c56a45e66800de8))
+* Support combined callable modifier bounds (#2447)([290beb2](https://github.com/Quantinuum/guppylang/commit/290beb2a1cb6dd19bc29bc13f515c2116900ec91))
+* Provide cleaner error when calling a callable struct with the wrong number of arguments (#2605)([ddadcc6](https://github.com/Quantinuum/guppylang/commit/ddadcc6dd51b63efb6f7de0826222aa5e0c3be47))
+
+
+### Documentation
+
+* Fix docstring formatting in `guppylang.std.qsystem` module (#2536)([c91ab18](https://github.com/Quantinuum/guppylang/commit/c91ab1875d6b1d0b64efb888bd9bab67673adeff))
+* Clarify state_output partial state handling (#2370)([f40ab64](https://github.com/Quantinuum/guppylang/commit/f40ab646fdd02fc7fd1f09acaceb6ba10d657877))
+
+
+### Features
+
+* Explain which type parameter failed a Copy or Drop bound (#2599)([114134f](https://github.com/Quantinuum/guppylang/commit/114134faf102d5a02f30543fb88b9b1ae4bba28d))
+* Add `global_phase` method (#2228)([768fbdd](https://github.com/Quantinuum/guppylang/commit/768fbdd3931ee00ab789b89174fe78c9a47d6a3e))
+* Enable `power` modifier (#2550)([4cf704e](https://github.com/Quantinuum/guppylang/commit/4cf704e795d2ef9187a95ac8ebd9abe3fd6fdceb))
+* Treat types implementing `__call__` as `Callable` (#2549)([2a950bb](https://github.com/Quantinuum/guppylang/commit/2a950bbb9fe0806ae5ed25150254f4b284283a12))
+* Add array reductions, extrema, sorting and search (#2519)([96d1ea2](https://github.com/Quantinuum/guppylang/commit/96d1ea29933e7ad267a978b3d9a4b91f8b85f8fa))
+* Add array mutation and rotation utilities (#2515)([77aa9d1](https://github.com/Quantinuum/guppylang/commit/77aa9d118f3e0a9cc4abcad1fab1acdb815d2efe))
+* Add array construction and reshaping utilities (#2513)([6cb5d61](https://github.com/Quantinuum/guppylang/commit/6cb5d6138f98e0d62ed944d1b4864bb5b562dd12))
+* Add safe array access and value searches (#2500)([acf8ee3](https://github.com/Quantinuum/guppylang/commit/acf8ee388a7e7ccd7d315037d7f26a8911a8f577))
+* Add rich diagnostics for recursive type definitions (#2467)([3bf2558](https://github.com/Quantinuum/guppylang/commit/3bf255894378515ec2d35e9692a102f29198d2b1))
+* Add boolean array measurement utilities (#2485)([dea36cd](https://github.com/Quantinuum/guppylang/commit/dea36cd9338a829d59e13f6b62c9231a19f01f2d))
+* Add optimization to `GuppyLibrary` compilation (#2422)([ccfce5d](https://github.com/Quantinuum/guppylang/commit/ccfce5d120f2b00666a651dcc140f58a9434cc24))
+* `random_advance` method for native Guppy RNG (#2442)([204c1a1](https://github.com/Quantinuum/guppylang/commit/204c1a189ae59be1447b03c735998d107a4b915a))
+
+## [1.3.0-rc1](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.3.0-rc0...guppylang-v1.3.0-rc1) (2026-12-04)
+
+Note that in (#2652)([d8d001b](https://github.com/Quantinuum/guppylang/commit/d8d001b7eb12be302ec89d9960227a1c498efca9)), we discovered that a language pattern involving array subscript assignments with non-droppable types was unintentionally allowed at compile time, subsequently failing at runtime. This pattern was discouraged in the documentation (alternative patterns were promoted), but this is technically breaking to the compilation of some user programs. We recommend using `.take` / `.put` for reassigning array subscripts with non-droppable types.
+
+### Bug Fixes
+
+* Weakly order panics between integer divisions with effects (#2613)([4f7a786](https://github.com/Quantinuum/guppylang/commit/4f7a786c57ac6d0f292e1590bb575528cee98178))
+* Detect linearity-violating array assignments at compile-time (#2652)([d8d001b](https://github.com/Quantinuum/guppylang/commit/d8d001b7eb12be302ec89d9960227a1c498efca9))
+* Support subscript access to structs at comptime (#2648)([6bb41b1](https://github.com/Quantinuum/guppylang/commit/6bb41b1f41d79c6c3bf130c0acf37e7bc1f1ff43))
+
+## [1.3.0-rc0](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.2.4...guppylang-v1.3.0-rc0) (2026-11-30)
+
+
+### Bug Fixes
+
+* Handle signed divisors in integer division (#2535)([64a90be](https://github.com/Quantinuum/guppylang/commit/64a90bef983b9cc828937c27ce765d4acd8e48b8))
+* Restrict `empty_array` to non-copyable types (#2527)([9a91a13](https://github.com/Quantinuum/guppylang/commit/9a91a13729c7c6d5632b790f8c4f7ce26130526c))
+* @guppy.overload for struct dunder methods (#2439)([ba62d21](https://github.com/Quantinuum/guppylang/commit/ba62d217f3f3cbb7b0f369ae5c56a45e66800de8))
+* Support combined callable modifier bounds (#2447)([290beb2](https://github.com/Quantinuum/guppylang/commit/290beb2a1cb6dd19bc29bc13f515c2116900ec91))
+* Provide cleaner error when calling a callable struct with the wrong number of arguments (#2605)([ddadcc6](https://github.com/Quantinuum/guppylang/commit/ddadcc6dd51b63efb6f7de0826222aa5e0c3be47))
+
+
+### Documentation
+
+* Fix docstring formatting in `guppylang.std.qsystem` module (#2536)([c91ab18](https://github.com/Quantinuum/guppylang/commit/c91ab1875d6b1d0b64efb888bd9bab67673adeff))
+* Clarify state_output partial state handling (#2370)([f40ab64](https://github.com/Quantinuum/guppylang/commit/f40ab646fdd02fc7fd1f09acaceb6ba10d657877))
+
+
+### Features
+
+* Explain which type parameter failed a Copy or Drop bound (#2599)([114134f](https://github.com/Quantinuum/guppylang/commit/114134faf102d5a02f30543fb88b9b1ae4bba28d))
+* Add `global_phase` method (#2228)([768fbdd](https://github.com/Quantinuum/guppylang/commit/768fbdd3931ee00ab789b89174fe78c9a47d6a3e))
+* Enable `power` modifier (#2550)([4cf704e](https://github.com/Quantinuum/guppylang/commit/4cf704e795d2ef9187a95ac8ebd9abe3fd6fdceb))
+* Treat types implementing `__call__` as `Callable` (#2549)([2a950bb](https://github.com/Quantinuum/guppylang/commit/2a950bbb9fe0806ae5ed25150254f4b284283a12))
+* Add array reductions, extrema, sorting and search (#2519)([96d1ea2](https://github.com/Quantinuum/guppylang/commit/96d1ea29933e7ad267a978b3d9a4b91f8b85f8fa))
+* Add array mutation and rotation utilities (#2515)([77aa9d1](https://github.com/Quantinuum/guppylang/commit/77aa9d118f3e0a9cc4abcad1fab1acdb815d2efe))
+* Add array construction and reshaping utilities (#2513)([6cb5d61](https://github.com/Quantinuum/guppylang/commit/6cb5d6138f98e0d62ed944d1b4864bb5b562dd12))
+* Add safe array access and value searches (#2500)([acf8ee3](https://github.com/Quantinuum/guppylang/commit/acf8ee388a7e7ccd7d315037d7f26a8911a8f577))
+* Add rich diagnostics for recursive type definitions (#2467)([3bf2558](https://github.com/Quantinuum/guppylang/commit/3bf255894378515ec2d35e9692a102f29198d2b1))
+* Add boolean array measurement utilities (#2485)([dea36cd](https://github.com/Quantinuum/guppylang/commit/dea36cd9338a829d59e13f6b62c9231a19f01f2d))
+* Add optimization to `GuppyLibrary` compilation (#2422)([ccfce5d](https://github.com/Quantinuum/guppylang/commit/ccfce5d120f2b00666a651dcc140f58a9434cc24))
+* `random_advance` method for native Guppy RNG (#2442)([204c1a1](https://github.com/Quantinuum/guppylang/commit/204c1a189ae59be1447b03c735998d107a4b915a))
+
+## [1.2.5](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.2.4...guppylang-v1.2.5) (2026-12-03)
+
+
+### Bug Fixes
+
+* Overload resolution involving structs in comptime (#2621)([1de704c](https://github.com/Quantinuum/guppylang/commit/1de704c6298f4fc6c6e939817281c76cf5187e34))
+
+## [1.2.4](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.2.3...guppylang-v1.2.4) (2026-11-30)
+
+
+### Bug Fixes
+
+* Prohibit require in structs and declare in protocols (#2602)([37d5bf1](https://github.com/Quantinuum/guppylang/commit/37d5bf12b13db89498f21e02a5d0e20f8d348959))
+* Coerce values from explicit comptime expressions (#2596)([f7473ce](https://github.com/Quantinuum/guppylang/commit/f7473ce8f48fb5cb488e5b45eefe45fb0eef03a2))
+* Respect user provided link name on comptime functions (#2593)([9b266fd](https://github.com/Quantinuum/guppylang/commit/9b266fd50bf70a9e6b3d3f5b601114223b5485bd))
+* Compile and lower comptime functions with fully qualified names (#2592)([cff4ab1](https://github.com/Quantinuum/guppylang/commit/cff4ab1c77281eabeaab8b7e9af730451b1b0b29))
+
+## [1.2.3](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.2.2...guppylang-v1.2.3) (2026-11-26)
+
+
+### Bug Fixes
+
+* Add order edges for panic effects to all array accesses (#2584)([5865766](https://github.com/Quantinuum/guppylang/commit/58657660c9c4345a9d71c0ab244d1f88500bbe0a))
+* Coerce values assigned to struct fields (#2580)([a314f19](https://github.com/Quantinuum/guppylang/commit/a314f19d891ae65eccd7cf1adc5996a8c3d113df))
+
+## [1.2.2](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.2.1...guppylang-v1.2.2) (2026-11-19)
+
+
+### Bug Fixes
+
+* Recompute used extensions after applying optimisation passes (#2557)([1697956](https://github.com/Quantinuum/guppylang/commit/16979560ecc4da2bc243df4b0be24789a3ead6b2))
+
+## [1.2.1](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.2.0...guppylang-v1.2.1) (2026-11-11)
+
+
+### Bug Fixes
+
+* Raise minimum `tket` version to 0.15.15 (#2526)([cf2336b](https://github.com/Quantinuum/guppylang/commit/cf2336b3a69ccfedac1a5065fe7e70b722307e4e))
+* Ignore docstrings in guppy.unitary classes (#2524)([425437c](https://github.com/Quantinuum/guppylang/commit/425437caeb8856da12e33c982f624ebbc536d066))
+* Reject whole-value uses of mixed quantum/classical structs and tuples under dagger (#2523)([02544e0](https://github.com/Quantinuum/guppylang/commit/02544e0496732e4b5ef404cb699aa8e5879dd046))
+* Fix linearity checking of struct and tuple fields in control blocks (#2510)([d4870c4](https://github.com/Quantinuum/guppylang/commit/d4870c4b6f371fc523f6690a6bc9b1e3a3b83ec8))
+* Detect qubits in struct and enum fields when checking control constraints (#2509)([74ea66a](https://github.com/Quantinuum/guppylang/commit/74ea66a9038eb3f4d6611b9a276f8f43b2fe5f35))
+
+
+### Code Refactoring
+
+* Decouple selene dependencies from guppylang compiler (#2498)([3476258](https://github.com/Quantinuum/guppylang/commit/347625870da1febf8c6893dbe83bd7d834f323f7))
+
 ## [1.2.0](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.2.0-rc0...guppylang-v1.2.0) (2026-10-26)
 
 
@@ -60,6 +188,13 @@ As of version `1.0.0`, the Guppy language is considered stable. An extended chan
 * Register additional members in libraries after their creation (#2366)([31b9018](https://github.com/Quantinuum/guppylang/commit/31b9018e28eb608ded15ccadc1f9ff1f2b8191f2))
 * Support decimal places in rounding (#2283)([6f7ea2f](https://github.com/Quantinuum/guppylang/commit/6f7ea2f47ad084c836e5905f096514e122de2daf))
 * Accept bytes into emulator builder (#2314)([24dc1a5](https://github.com/Quantinuum/guppylang/commit/24dc1a5747ac259a2e42925c75676b3da663fec5))
+
+## [1.1.5](https://github.com/Quantinuum/guppylang/compare/guppylang-v1.1.4...guppylang-v1.1.5) (2026-10-26)
+
+
+### Bug Fixes
+
+* Fixed a memory leak due to retained call stacks when storing frames in compilation stage (#2457)([fc979f3](https://github.com/Quantinuum/guppylang/commit/fc979f37bdf3fa174582f97ac99330ff17d42f71))
 
 ## [1.1.4](https://github.com/Quantinuum/guppylang/compare/guppylang-internals-v1.1.3...guppylang-internals-v1.1.4) (2026-10-22)
 
