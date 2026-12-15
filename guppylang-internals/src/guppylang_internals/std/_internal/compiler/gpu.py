@@ -81,8 +81,8 @@ class GpuModuleCallCompiler(CustomInoutCallCompiler):
         inputs_row_arg = ht.ListArg([ty.type_arg() for ty in gpu_sig.input])
         output_row_arg = ht.ListArg([ty.type_arg() for ty in gpu_sig.output])
 
-        func_ty = gpu.func(gpu_sig.input, gpu_sig.output)
-        result_ty = gpu.result(gpu_sig.output)
+        func_ty = gpu.func(list(gpu_sig.input), list(gpu_sig.output))
+        result_ty = gpu.result(list(gpu_sig.output))
 
         # Get the module information from the type
         selfarg = self.func.ty.inputs[0].ty

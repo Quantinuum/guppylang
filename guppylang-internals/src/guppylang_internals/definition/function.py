@@ -369,9 +369,9 @@ class CheckedFunctionDef(ParsedFunctionDef, CompilableDef):
             link_name = ctx.register_and_mangle_link_name(link_name)
         func_def = module.module_root_builder().define_function(
             link_name,
-            hugr_ty.body.input,
-            hugr_ty.body.output,
-            hugr_ty.params,
+            list(hugr_ty.body.input),
+            list(hugr_ty.body.output),
+            list(hugr_ty.params),
             visibility="Public" if self.id in ctx.exported_defs else "Private",
         )
         if debug_mode_enabled():

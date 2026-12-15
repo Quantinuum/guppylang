@@ -192,9 +192,9 @@ class TracedMonoFunctionDef(TracedFunctionDef, CompilableDef):
             link_name = ctx.register_and_mangle_link_name(link_name)
         func_def = module.module_root_builder().define_function(
             link_name,
-            func_type.body.input,
-            func_type.body.output,
-            func_type.params,
+            list(func_type.body.input),
+            list(func_type.body.output),
+            list(func_type.params),
         )
         add_metadata(
             module.hugr[func_def].metadata,

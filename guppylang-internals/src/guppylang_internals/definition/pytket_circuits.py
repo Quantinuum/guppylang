@@ -228,8 +228,8 @@ class ParsedPytketDef(CallableDef, CompilableDef, CallableEffects):
         func_type = self.ty.to_hugr_poly(ctx)
         outer_func = module.module_root_builder().define_function(
             ctx.register_and_mangle_link_name(self.name),
-            func_type.body.input,
-            func_type.body.output,
+            list(func_type.body.input),
+            list(func_type.body.output),
         )
 
         hugr_func_metadata = module.hugr[hugr_func].metadata

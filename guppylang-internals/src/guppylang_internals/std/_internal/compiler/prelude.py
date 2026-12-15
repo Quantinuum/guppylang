@@ -29,7 +29,7 @@ from guppylang_internals.nodes import AbortKind
 from guppylang_internals.tys import Effect
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Sequence
 
     from guppylang_internals.tys.common import ToHugrContext
     from guppylang_internals.tys.subst import Inst
@@ -84,8 +84,8 @@ def make_error() -> OpWithEffects:
 
 def build_abort(
     builder: DFBuilder,
-    in_tys: ht.TypeRow,
-    out_tys: ht.TypeRow,
+    in_tys: Sequence[ht.Type],
+    out_tys: Sequence[ht.Type],
     err: Wire,
     kind: AbortKind,
     *args: Wire,

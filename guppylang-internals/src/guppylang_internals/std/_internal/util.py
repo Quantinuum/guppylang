@@ -237,9 +237,7 @@ def unsupported_op(
 
     def op(ty: ht.FunctionType, inst: Inst, ctx: ToHugrContext) -> DataflowOp:
         return UnsupportedOp(
-            op_name=op_name,
-            inputs=ty.input,
-            outputs=ty.output,
+            op_name=op_name, inputs=list(ty.input), outputs=list(ty.output)
         )
 
     return op
