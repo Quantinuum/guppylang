@@ -2923,18 +2923,18 @@ wheels = [
 
 [[package]]
 name = "selene-hugr-qis-compiler"
-version = "0.5.3"
+version = "0.5.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "hugr" },
     { name = "typing-extensions" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/17/47/96d3ce657bd756544f8c2ae9b96e259eee62339cf2de17167bfaede7d823/selene_hugr_qis_compiler-0.5.3-cp310-abi3-macosx_15_0_arm64.whl", hash = "sha256:c276eb968fd52404eefad4697d1d25014a74c4cbe827b82b0819f1f2c2c8ec03", size = 25341243, upload-time = "2026-11-24T18:40:38.267Z" },
-    { url = "https://files.pythonhosted.org/packages/b6/4e/912bd8291ac75a97236333e68d4aa5a7ffa3b7f07e30385deb48da168ef1/selene_hugr_qis_compiler-0.5.3-cp310-abi3-macosx_15_0_x86_64.whl", hash = "sha256:32dff84c333aa6f5c2401d1f238468b586011db81d7ac84c25f6e5e915359490", size = 26948946, upload-time = "2026-11-24T18:40:41.231Z" },
-    { url = "https://files.pythonhosted.org/packages/bb/40/bbec702055a72d639c19278e08d5436234ce8298bcea99d5ef43066125bb/selene_hugr_qis_compiler-0.5.3-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:e259a6bff5ee3617138cb071bfc6ffc78387803fd0cb28d2bdd4725239103859", size = 34429248, upload-time = "2026-11-24T18:40:44.32Z" },
-    { url = "https://files.pythonhosted.org/packages/23/ed/25d492fb6e2bb7136d19280b8cf694cdf7a426cf6bb84715c6f063cef3e1/selene_hugr_qis_compiler-0.5.3-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:c528249ede1b302d9d77e4477b2d944288c69006669cb06259d44cde3580cb61", size = 35170272, upload-time = "2026-11-24T18:40:47.433Z" },
-    { url = "https://files.pythonhosted.org/packages/9d/3d/5920a32106e5fc750e5141987ac70a42ba814be791a8aa3c3400b6019d57/selene_hugr_qis_compiler-0.5.3-cp310-abi3-win_amd64.whl", hash = "sha256:931ad0de7e2258590cbe74fe4c2bd731204d59769ed6dc58707324cd109cecab", size = 25411731, upload-time = "2026-11-24T18:40:50.847Z" },
+    { url = "https://files.pythonhosted.org/packages/c4/2c/01aa6b63b9ffb5ac20dc22398899c9d43a995e4e5333a6ec69b731b42ef9/selene_hugr_qis_compiler-0.5.4-cp310-abi3-macosx_15_0_arm64.whl", hash = "sha256:13f061682395f646971b24270331762cab66633795b5f30cab0c244f8f98baa4", size = 25386983, upload-time = "2026-12-07T11:36:17.722Z" },
+    { url = "https://files.pythonhosted.org/packages/e0/14/f65ccdacaec8e28bea3825f0d2b6048eb35994245cdaa8b26b3aca58df19/selene_hugr_qis_compiler-0.5.4-cp310-abi3-macosx_15_0_x86_64.whl", hash = "sha256:f65356802e34a0765fccbe065a59661a77e892e02654bfb5c68a7fbb5bfa6705", size = 27007932, upload-time = "2026-12-07T11:36:21.198Z" },
+    { url = "https://files.pythonhosted.org/packages/4e/c6/fbe297864d5508ff62dd1ad55fa7b9895b8d3b147bf683874a49e9651bea/selene_hugr_qis_compiler-0.5.4-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:6d58d23d82ee99ea21a1d6a4ec4e80be486f435ca0aa9b4c707ebdcad32d58a0", size = 34491050, upload-time = "2026-12-07T11:36:24.68Z" },
+    { url = "https://files.pythonhosted.org/packages/50/74/db56bc6260f9c6f027966b37d60c4ff539dd49f8972a0331ae7726024c43/selene_hugr_qis_compiler-0.5.4-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:fa150119a0c54be748b9db263b82dadf35a76a1d2f9fcefb6df999ff3d34efa6", size = 35265989, upload-time = "2026-12-07T11:36:27.863Z" },
+    { url = "https://files.pythonhosted.org/packages/4c/c2/cae4197b983294b31b8414bd6d4a2a2242e235271480971a3e0b93dd9e33/selene_hugr_qis_compiler-0.5.4-cp310-abi3-win_amd64.whl", hash = "sha256:bcb2c2046f8a5a60b0e81d73ea0e514f0765aa07b566ffa1e6f2bd412f28ac45", size = 25478278, upload-time = "2026-12-07T11:36:31.128Z" },
 ]
 
 [[package]]
@@ -3199,14 +3199,14 @@ wheels = [
 
 [[package]]
 name = "tket-exts"
-version = "0.14.3"
+version = "0.14.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "hugr" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/83/4c/e1cf74b8b98dc903a8ebb3685ce0ed824fd98eaa953408b39623fd944e74/tket_exts-0.14.3.tar.gz", hash = "sha256:5c5bc852c4b8858865bbeefb9adbcda8b34bc105596452a45d4bd498ff5457ea", size = 27826, upload-time = "2026-09-30T16:52:44.791Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/14/29/0e271bc3da04c0930f328a95e42db8b1657150d60b51ff282d15cebce4fc/tket_exts-0.14.4.tar.gz", hash = "sha256:34927dc90d18e64c120fa0ee924046e6a0bee9c5ee6cb83038beeaf4fdbaf22d", size = 29835, upload-time = "2026-12-04T16:18:48.253Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c5/bc/515cbe527a61f976b85b07b3aec1b4352129e9b2c168cba2eaca179dfce5/tket_exts-0.14.3-py3-none-any.whl", hash = "sha256:3783aea7af0821b03a79b4a45a1aef6031fd0bb99207ae8c831afb5c88fa8a37", size = 44238, upload-time = "2026-09-30T16:52:43.047Z" },
+    { url = "https://files.pythonhosted.org/packages/47/e9/eff8ae1abc6b7da7317ba815a67c5ce3ccc6dce17c1133abe85585283b1b/tket_exts-0.14.4-py3-none-any.whl", hash = "sha256:1a174efb6b3bef853003f2f43a13933a4ad40981bc990453d97a7fad93a77be2", size = 46692, upload-time = "2026-12-04T16:18:46.93Z" },
 ]
 
 [[package]]
