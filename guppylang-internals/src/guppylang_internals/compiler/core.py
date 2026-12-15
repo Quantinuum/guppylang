@@ -1,3 +1,4 @@
+import ast
 import itertools
 from abc import ABC
 from collections.abc import Mapping
@@ -45,6 +46,7 @@ from guppylang_internals.metadata.common import (
     add_num_control_qubits,
 )
 from guppylang_internals.metadata.debug_info_util import StringTable
+from guppylang_internals.span import ToSpan, function_header_span
 from guppylang_internals.std._internal.compiler.tket_exts import (
     DEBUG_EXTENSION as TKET_DEBUG_EXTENSION,
 )
@@ -113,8 +115,9 @@ class CompilerContext(ToHugrContext):
 
     global_funcs: dict[MonoGlobalConstId, hf.Function]
 
-    #: Names allocated in this module, and collision counters for their base names.
-    used_function_names: set[str]
+    #: Names allocated in this module with the location of the definition that claimed
+    #: them, and collision counters for their base names.
+    used_function_names: dict[str, ToSpan | None]
     function_name_counters: dict[str, int]
 
     #: The definitions that should be exported (i.e. made public) in the Hugr module
@@ -142,7 +145,7 @@ class CompilerContext(ToHugrContext):
         custom_uses_by_mono_def: Mapping[MonoDefId, ConcreteCustomUse],
         file_table: StringTable | None = None,
     ) -> None:
-        self.used_function_names = set()
+        self.used_function_names = {}
         self.function_name_counters = {}
         self.module = module
         self.worklist = {}
@@ -157,15 +160,23 @@ class CompilerContext(ToHugrContext):
             file_table if file_table is not None else StringTable([])
         )
 
-    def register_link_name(self, name: str) -> None:
+    def register_link_name(self, name: str, defined_at: ast.AST | None = None) -> None:
         """Register a name unchanged, rejecting any collision."""
+        span = _link_name_span(defined_at)
         if name in self.used_function_names:
-            err = DuplicateLinkNameError(None, name)
+            first_span = self.used_function_names[name]
+            if span is None:
+                span, first_span = first_span, None
+            err = DuplicateLinkNameError(span, name)
+            if span is not None and first_span is not None:
+                err.add_sub_diagnostic(DuplicateLinkNameError.FirstUse(first_span))
             err.add_sub_diagnostic(DuplicateLinkNameError.Suggestion(None))
             raise GuppyError(err)
-        self.used_function_names.add(name)
+        self.used_function_names[name] = span
 
-    def register_and_mangle_link_name(self, name: str) -> str:
+    def register_and_mangle_link_name(
+        self, name: str, defined_at: ast.AST | None = None
+    ) -> str:
         """Uniquify generated names; reject collisions with preserved names."""
         base = name
         suffix = self.function_name_counters.get(base)
@@ -174,7 +185,7 @@ class CompilerContext(ToHugrContext):
             suffix += 1
         else:
             suffix = 0
-        self.register_link_name(name)
+        self.register_link_name(name, defined_at)
         self.function_name_counters[base] = suffix + 1
         return name
 
@@ -515,3 +526,19 @@ def insert_drops(hugr: Hugr[OpVarCov]) -> None:
                 )
                 drop = hugr.add_node(drop_op, parent=data.parent)
                 hugr.add_link(port, drop.inp(0))
+
+
+def _link_name_span(defined_at: ast.AST | None) -> ToSpan | None:
+    """Returns the span to highlight when the link name of a definition collides.
+
+    Points at the `@link_name` decorator of a function if there is one, and at the
+    function header otherwise.
+    """
+    if not isinstance(defined_at, ast.FunctionDef):
+        return defined_at
+    for decorator in defined_at.decorator_list:
+        if isinstance(decorator, ast.Call):
+            match decorator.func:
+                case ast.Name(id="link_name") | ast.Attribute(attr="link_name"):
+                    return decorator
+    return function_header_span(defined_at)

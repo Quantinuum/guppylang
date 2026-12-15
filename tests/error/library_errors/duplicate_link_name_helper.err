@@ -1,4 +1,11 @@
-Fatal: Link name `h` is used multiple times.
+Fatal: Duplicate function link name (at $FILE:8:1)
+  | 
+6 | 
+7 | @guppy.declare
+8 | @link_name("h")
+  |  ^^^^^^^^^^^^^^
+
+Link name `h` is used multiple times.
 
 Help: Choose a different name in `@link_name` so that each function has a unique
 link name.
