@@ -1,0 +1,13 @@
+Error: Type mismatch (at $FILE:12:18)
+   | 
+10 | def main(f: Function[[int], int]) -> int:
+11 |     # `foo` borrows the argument of `f`, but `f` is only known at runtime
+12 |     return foo(1, f)
+   |                   ^ Expected argument of type `int -> int`, got `int -> int`
+
+Note: The types differ in which function arguments are borrowed, i.e. handed
+back to the caller after the call. Guppy can only convert between the two if the
+function is referred to directly by name and the arguments in question can be
+copied or dropped as required
+
+Guppy compilation failed due to 1 previous error

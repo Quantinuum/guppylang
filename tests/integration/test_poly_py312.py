@@ -562,3 +562,35 @@ def test_generic_owned_callback(validate):
         return apply(q, consume_qubit)
 
     validate(main.compile_function())
+
+
+def test_adapt_named_functions(run_int_fn):
+    """Functions referred to by name are adapted by a function that calls them
+    directly, so this works without experimental closures."""
+
+    @guppy.struct
+    class Box[T]:
+        f: Function[[T], int]
+
+    @guppy
+    def call_tuple[T](x: T, fs: tuple[Function[[T], int], int]) -> int:
+        f, n = fs
+        return f(x) + n
+
+    @guppy
+    def inc(x: int) -> int:
+        return x + 1
+
+    @guppy
+    def double(x: int) -> int:
+        return 2 * x
+
+    @guppy
+    def main() -> int:
+        b = Box(inc)
+        x = b.f(1)
+        b.f = double
+        f = inc
+        return 100 * x + 10 * b.f(3) + call_tuple(1, (f, 1))
+
+    run_int_fn(main, expected=263)

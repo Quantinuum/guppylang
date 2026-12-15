@@ -1050,18 +1050,36 @@ def rows_to_hugr(rows: Sequence[TypeRow], ctx: ToHugrContext) -> list[ht.TypeRow
     return [row_to_hugr(row, ctx) for row in rows]
 
 
+def needs_adaptation(source: Type, target: Type) -> bool:
+    """Whether two unifiable types differ in which function arguments are borrowed,
+    including functions nested inside other types.
+
+    Borrowed arguments are handed back as extra Hugr outputs, so if this returns
+    `True`, values of the two types have different Hugr representations.
+    """
+    match source, target:
+        case FunctionType(), FunctionType():
+            return any(
+                (InputFlags.Inout in s.flags) != (InputFlags.Inout in t.flags)
+                or needs_adaptation(s.ty, t.ty)
+                for s, t in zip(source.inputs, target.inputs, strict=True)
+            ) or needs_adaptation(source.output, target.output)
+        case ParametrizedTypeBase(), ParametrizedTypeBase():
+            return any(
+                needs_adaptation(s.ty, t.ty)
+                for s, t in zip(source.args, target.args, strict=True)
+                if isinstance(s, TypeArg) and isinstance(t, TypeArg)
+            )
+    return False
+
+
 def can_adapt_function(source: FunctionType, target: FunctionType) -> bool:
-    """Whether a wrapper can reconcile two concrete function conventions safely."""
+    """Whether a function of type `source` can be wrapped into one of type `target`
+    that borrows its arguments differently.
 
-    def compatible(source: Type, target: Type) -> bool:
-        if source == target:
-            return True
-        return (
-            isinstance(source, FunctionType)
-            and isinstance(target, FunctionType)
-            and can_adapt_function(source, target)
-        )
-
+    The wrapper calls the function and bridges the difference by copying or dropping
+    arguments, so this is only possible if the arguments in question allow that.
+    """
     if (
         source.parametrized
         or target.parametrized
@@ -1074,7 +1092,9 @@ def can_adapt_function(source: FunctionType, target: FunctionType) -> bool:
     ):
         return False
     for src, dst in zip(source.inputs, target.inputs, strict=True):
-        if not compatible(dst.ty, src.ty):
+        # Functions that are passed as arguments are only known at runtime, so they
+        # can't be adapted themselves (see `adapt_function_value`)
+        if needs_adaptation(src.ty, dst.ty):
             return False
         src_borrow = InputFlags.Inout in src.flags
         dst_borrow = InputFlags.Inout in dst.flags
@@ -1087,7 +1107,8 @@ def can_adapt_function(source: FunctionType, target: FunctionType) -> bool:
             return False
         if (src.flags & InputFlags.Comptime) != (dst.flags & InputFlags.Comptime):
             return False
-    return compatible(source.output, target.output)
+    # The same goes for returned functions
+    return not needs_adaptation(source.output, target.output)
 
 
 def unify(s: Type, t: Type, subst: "Subst | None") -> "Subst | None":

@@ -126,7 +126,11 @@ class DummyGenericParamValue(ast.Name):
 
 
 class FunctionCoercion(ast.expr):
-    """Adapt a function value to a compatible borrowing convention."""
+    """Adapts a function to a type that borrows its arguments differently.
+
+    `func` must refer to the function by name, since the adapter emitted by the
+    compiler calls it directly. See `guppylang_internals.tys.ty.needs_adaptation`.
+    """
 
     _fields = ("func",)
 

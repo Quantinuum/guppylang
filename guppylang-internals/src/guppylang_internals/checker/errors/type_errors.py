@@ -39,6 +39,15 @@ class TypeMismatchError(Error):
         param: str
         illegal_inst: Type | Const
 
+    @dataclass(frozen=True)
+    class BorrowingDiffers(Note):
+        message: ClassVar[str] = (
+            "The types differ in which function arguments are borrowed, i.e. handed "
+            "back to the caller after the call. Guppy can only convert between the "
+            "two if the function is referred to directly by name and the arguments in "
+            "question can be copied or dropped as required"
+        )
+
 
 @dataclass(frozen=True)
 class UnitaryFlagMismatchHint(Note):

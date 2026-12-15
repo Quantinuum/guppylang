@@ -52,6 +52,7 @@ from guppylang_internals.checker.errors.type_errors import (
 from guppylang_internals.checker.expr_checker import (
     ExprChecker,
     ExprSynthesizer,
+    borrowing_differs,
     check_place_assignable,
     register_effects,
     synthesize_comprehension,
@@ -188,9 +189,10 @@ class StmtChecker(AstVisitor[BBStatement]):
             if coerced is None:
                 # TODO: Get hold of a span for the RHS and use a regular
                 # `TypeMismatchError` instead (maybe with a custom hint).
-                raise GuppyTypeError(
-                    AssignFieldTypeMismatchError(attr_span, rhs_ty, field)
-                )
+                err = AssignFieldTypeMismatchError(attr_span, rhs_ty, field)
+                if borrowing_differs(rhs_ty, field.ty):
+                    err.add_sub_diagnostic(TypeMismatchError.BorrowingDiffers(None))
+                raise GuppyTypeError(err)
         if not isinstance(value, PlaceNode):
             # For now we complain if someone tries to assign to something that is not a
             # place, e.g. `f().a = 4`. This would only make sense if there is another

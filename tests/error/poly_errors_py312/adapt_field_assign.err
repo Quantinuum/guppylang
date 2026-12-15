@@ -1,0 +1,14 @@
+Error: Type mismatch (at $FILE:13:6)
+   | 
+11 | def main(s: MyStruct[int], f: Function[[int], int]) -> None:
+12 |     # The field borrows the argument of `f`, but `f` is only known at runtime
+13 |     s.f = f
+   |       ^ Cannot assign expression of type `int -> int` to field `f`
+   |         of type `int -> int`
+
+Note: The types differ in which function arguments are borrowed, i.e. handed
+back to the caller after the call. Guppy can only convert between the two if the
+function is referred to directly by name and the arguments in question can be
+copied or dropped as required
+
+Guppy compilation failed due to 1 previous error
