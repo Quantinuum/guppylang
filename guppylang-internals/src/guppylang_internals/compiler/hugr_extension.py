@@ -91,14 +91,15 @@ class PartialOp(AsExtOp):
                 ` (c_0, ..., c_k, a_0, ..., a_n -> b_0, ..., b_m ), c_0, ..., c_k`
                 `-> (a_0, ..., a_n -> b_0, ..., b_m)`
         """
+        captured_tys, inps = list(captured_tys), list(closure_ty.input)
         assert len(closure_ty.input) >= len(captured_tys)
-        assert captured_tys == closure_ty.input[: len(captured_tys)]
+        assert captured_tys == inps[: len(captured_tys)]
 
-        other_inputs = closure_ty.input[len(captured_tys) :]
+        other_inputs = inps[len(captured_tys) :]
         return pure(
             cls(
-                captured_inputs=list(captured_tys),
-                other_inputs=list(other_inputs),
+                captured_inputs=captured_tys,
+                other_inputs=other_inputs,
                 outputs=list(closure_ty.output),
             )
         )
