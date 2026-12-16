@@ -512,7 +512,9 @@ class ExprCompiler(CompilerBase, AstVisitor[Wire]):
         source, target = node.source_ty, node.target_ty
         source_ht, target_ht = source.to_hugr(self.ctx), target.to_hugr(self.ctx)
         adapter = self.builder.define_function(
-            "borrow_adapter", target_ht.input, target_ht.output
+            self.ctx.register_and_mangle_link_name("borrow_adapter"),
+            target_ht.input,
+            target_ht.output,
         )
         args = list(adapter.inputs())
         loaded = func.load(DFContainer(adapter, self.ctx, {}), self.ctx, node)

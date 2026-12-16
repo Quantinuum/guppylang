@@ -159,6 +159,34 @@ def test_assign_function_item_to_function_field(run_int_fn):
     run_int_fn(main, 43)
 
 
+def test_assign_specialized_function_to_function_field(run_int_fn):
+    from guppylang.std.builtins import Function
+
+    @guppy.struct
+    class S:
+        fn: Function[[int], int]
+
+    @guppy
+    def first(x: int) -> int:
+        return x
+
+    @guppy
+    def constant[T](x: T) -> int:
+        return 42
+
+    @guppy
+    def main() -> int:
+        s = S(first)
+        # Unlike the field, `constant[int]` borrows its argument
+        s.fn = constant[int]
+        a = s.fn(1)
+        s.fn = first
+        s.fn, b = constant[int], 1
+        return a + s.fn(1) + b
+
+    run_int_fn(main, 85)
+
+
 def test_assign_nat_to_float_field(run_float_fn_approx):
     @guppy.struct
     class S:

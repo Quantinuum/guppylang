@@ -18,6 +18,7 @@ from typing import ClassVar, cast
 from guppylang_internals.ast_util import (
     AstVisitor,
     get_type,
+    get_type_opt,
     with_loc,
     with_type,
 )
@@ -54,6 +55,7 @@ from guppylang_internals.checker.expr_checker import (
     ExprSynthesizer,
     borrowing_differs,
     check_place_assignable,
+    is_named_function,
     register_effects,
     synthesize_comprehension,
     try_coerce_to,
@@ -183,9 +185,15 @@ class StmtChecker(AstVisitor[BBStatement]):
         tmp_rhs_var = with_loc(
             rhs, with_type(rhs_ty, PlaceNode(Variable(next(tmp_vars), rhs_ty, rhs)))
         )
+        # Functions that are referred to by name are the exception: Adapting how they
+        # borrow their arguments requires the name (see `adapt_function_value`), and
+        # repeating a name doesn't evaluate anything twice.
+        is_named_rhs = is_named_function(rhs) and get_type_opt(rhs) == rhs_ty
         coerced = None
         if field.ty != rhs_ty:
-            coerced = try_coerce_to(rhs_ty, field.ty, tmp_rhs_var, self.ctx)
+            coerced = try_coerce_to(
+                rhs_ty, field.ty, rhs if is_named_rhs else tmp_rhs_var, self.ctx
+            )
             if coerced is None:
                 # TODO: Get hold of a span for the RHS and use a regular
                 # `TypeMismatchError` instead (maybe with a custom hint).

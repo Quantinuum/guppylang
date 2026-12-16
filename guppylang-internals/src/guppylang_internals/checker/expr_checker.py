@@ -1595,7 +1595,7 @@ def adapt_function_value(
     #  partial application. The same goes for functions that are passed to or returned
     #  from the adapted function (see `can_adapt_function`).
     if not (
-        _is_named_function(node)
+        is_named_function(node)
         and isinstance(source, FunctionType)
         and isinstance(target, FunctionType)
         and can_adapt_function(source, target)
@@ -1604,7 +1604,7 @@ def adapt_function_value(
     return with_type(target, with_loc(node, FunctionCoercion(node, source, target)))
 
 
-def _is_named_function(node: ast.expr) -> bool:
+def is_named_function(node: ast.expr) -> bool:
     """Whether an expression refers to a function definition by name."""
     match node:
         case GlobalName(def_id=def_id) | TypeApply(value=GlobalName(def_id=def_id)):
@@ -1640,11 +1640,21 @@ def try_coerce_to(
     if isinstance(act, FunctionDefType) and isinstance(exp, FunctionType):
         if act.sig == exp:
             return function_def_value_to_function_value(node, act)
-        # ... also if the type borrows arguments differently, as long as we can adapt
-        if borrowing_differs(act, exp) and can_adapt_function(act.sig, exp):
-            func = function_def_value_to_function_value(node, act)
-            if _is_named_function(func):
-                return adapt_function_value(func, act.sig, exp, ())
+        if borrowing_differs(act, exp):
+            # Continue with the function value, which we might be able to adapt below
+            node, act = function_def_value_to_function_value(node, act), act.sig
+
+    # Functions that are referred to by name (including specializations like
+    # `f[int]`) also coerce into function types that borrow arguments differently,
+    # as long as we can adapt them
+    if (
+        isinstance(act, FunctionType)
+        and isinstance(exp, FunctionType)
+        and is_named_function(node)
+        and borrowing_differs(act, exp)
+        and can_adapt_function(act, exp)
+    ):
+        return adapt_function_value(node, act, exp, ())
 
     # We also support implicit coercions of numeric types
     if not isinstance(act, NumericType) or not isinstance(exp, NumericType):
