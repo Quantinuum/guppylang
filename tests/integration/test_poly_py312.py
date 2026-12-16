@@ -497,14 +497,17 @@ def test_struct_unused_param(validate):
     validate(main.compile_function())
 
 
-def test_generic_borrowed_callback(validate, run_int_fn):
+def test_generic_borrowed_callback(run_int_fn):
+    """A function taking an `int` by value can be passed where a generic function type
+    borrows its argument.
+
+    The argument of `Function[[T], bool]` is borrowed since `T` might not be copyable,
+    and it stays borrowed for `T := int`.
+    """
+
     @guppy
     def apply[T](value: T, predicate: Function[[T], bool]) -> bool:
         return predicate(value)
-
-    @guppy
-    def positive(value: int) -> bool:
-        return value > 0
 
     @guppy
     def invoke[T](
@@ -515,39 +518,44 @@ def test_generic_borrowed_callback(validate, run_int_fn):
         return caller(value, predicate)
 
     @guppy
-    def borrow_qubit(value: qubit) -> bool:
-        h(value)
-        return True
+    def positive(value: int) -> bool:
+        return value > 0
 
     @guppy
-    def main(value: int, q: qubit) -> bool:
-        a = apply(value, positive)
-        b = apply[int](value, positive)
-        c = apply(q, borrow_qubit)
-        d = invoke(value, positive, apply[int])
+    def borrow_qubit(q: qubit) -> bool:
         h(q)
-        return a and b and c and d
-
-    main.check()
-    validate(main.compile_function())
+        return True
 
     @guppy.comptime
     def traced(value: int) -> bool:
         return apply(value, positive)
 
-    validate(traced.compile_function())
-
     @guppy
-    def run() -> int:
+    def main() -> int:
         q = qubit()
-        result = main(1, q)
+        # `positive` takes its `int` by value, so it needs an adapter ...
+        a = apply(1, positive)
+        # ... also if `T` is given explicitly ...
+        b = apply[int](1, positive)
+        # ... and inside a comptime function
+        c = traced(1)
+        # `borrow_qubit` already borrows its argument, so it is passed as is
+        d = apply(q, borrow_qubit)
+        # The same goes for `apply[int]`, whose type borrows exactly like `caller`
+        e = invoke(1, positive, apply[int])
         discard(q)
-        return int(result)
+        return int(a and b and c and d and e)
 
-    run_int_fn(run, expected=1, num_qubits=1)
+    run_int_fn(main, expected=1, num_qubits=1)
 
 
 def test_generic_owned_callback(validate):
+    """Functions that take ownership of their argument need no adapter.
+
+    Owned arguments are never borrowed, so `consume_qubit` already has the type that
+    `apply` expects for `T := qubit`.
+    """
+
     @guppy
     def apply[T](value: T @ owned, consume: Function[[T @ owned], bool]) -> bool:
         return consume(value)
@@ -565,17 +573,17 @@ def test_generic_owned_callback(validate):
 
 
 def test_adapt_named_functions(run_int_fn):
-    """Functions referred to by name are adapted by a function that calls them
-    directly, so this works without experimental closures."""
+    """Functions are adapted in all the places where they can be referred to by name:
+    struct constructors, field assignments, local variables, and tuple literals."""
 
     @guppy.struct
     class Box[T]:
         f: Function[[T], int]
 
     @guppy
-    def call_tuple[T](x: T, fs: tuple[Function[[T], int], int]) -> int:
-        f, n = fs
-        return f(x) + n
+    def call_both[T](x: T, fs: tuple[Function[[T], int], Function[[T], int]]) -> int:
+        f, g = fs
+        return f(x) + g(x)
 
     @guppy
     def inc(x: int) -> int:
@@ -587,10 +595,15 @@ def test_adapt_named_functions(run_int_fn):
 
     @guppy
     def main() -> int:
+        # Struct constructor: inc(1) == 2
         b = Box(inc)
         x = b.f(1)
+        # Field assignment: double(3) == 6
         b.f = double
+        y = b.f(3)
+        # Local variable and tuple literal: inc(1) + double(1) == 4
         f = inc
-        return 100 * x + 10 * b.f(3) + call_tuple(1, (f, 1))
+        z = call_both(1, (f, double))
+        return 100 * x + 10 * y + z
 
-    run_int_fn(main, expected=263)
+    run_int_fn(main, expected=264)

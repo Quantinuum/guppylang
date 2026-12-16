@@ -53,6 +53,7 @@ from guppylang_internals.checker.errors.type_errors import (
 from guppylang_internals.checker.expr_checker import (
     ExprChecker,
     ExprSynthesizer,
+    add_underspecified_bounds_note,
     borrowing_differs,
     check_place_assignable,
     is_named_function,
@@ -185,9 +186,6 @@ class StmtChecker(AstVisitor[BBStatement]):
         tmp_rhs_var = with_loc(
             rhs, with_type(rhs_ty, PlaceNode(Variable(next(tmp_vars), rhs_ty, rhs)))
         )
-        # Functions that are referred to by name are the exception: Adapting how they
-        # borrow their arguments requires the name (see `adapt_function_value`), and
-        # repeating a name doesn't evaluate anything twice.
         is_named_rhs = is_named_function(rhs) and get_type_opt(rhs) == rhs_ty
         coerced = None
         if field.ty != rhs_ty:
@@ -199,7 +197,7 @@ class StmtChecker(AstVisitor[BBStatement]):
                 # `TypeMismatchError` instead (maybe with a custom hint).
                 err = AssignFieldTypeMismatchError(attr_span, rhs_ty, field)
                 if borrowing_differs(rhs_ty, field.ty):
-                    err.add_sub_diagnostic(TypeMismatchError.BorrowingDiffers(None))
+                    add_underspecified_bounds_note(err, rhs_ty, field.ty)
                 raise GuppyTypeError(err)
         if not isinstance(value, PlaceNode):
             # For now we complain if someone tries to assign to something that is not a

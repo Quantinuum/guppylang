@@ -6,9 +6,8 @@ Error: Type mismatch (at $FILE:17:8)
    |         ^^ Expected argument of type `array[(int -> int), 1]`, got
    |            `array[(int -> int), 1]`
 
-Note: The types differ in which function arguments are borrowed, i.e. handed
-back to the caller after the call. Guppy can only convert between the two if the
-function is referred to directly by name and the arguments in question can be
-copied or dropped as required
+Note: The types appear to be the same, but differ in how a function argument is
+borrowed. This is caused by a generic type parameter with underspecified bounds
+and cannot be adapted in this case.
 
 Guppy compilation failed due to 1 previous error

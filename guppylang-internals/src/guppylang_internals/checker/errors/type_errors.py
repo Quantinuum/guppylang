@@ -40,12 +40,11 @@ class TypeMismatchError(Error):
         illegal_inst: Type | Const
 
     @dataclass(frozen=True)
-    class BorrowingDiffers(Note):
+    class UnderspecifiedBounds(Note):
         message: ClassVar[str] = (
-            "The types differ in which function arguments are borrowed, i.e. handed "
-            "back to the caller after the call. Guppy can only convert between the "
-            "two if the function is referred to directly by name and the arguments in "
-            "question can be copied or dropped as required"
+            "The types appear to be the same, but differ in how a function argument "
+            "is borrowed. This is caused by a generic type parameter with "
+            "underspecified bounds and cannot be adapted in this case."
         )
 
 

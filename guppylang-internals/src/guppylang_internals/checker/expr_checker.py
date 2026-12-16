@@ -191,6 +191,7 @@ from guppylang_internals.tys.ty import (
     can_adapt_function,
     function_tensor_signature,
     needs_adaptation,
+    ownership_differs,
     parse_function_tensor,
     unify,
     unify_const,
@@ -198,7 +199,7 @@ from guppylang_internals.tys.ty import (
 from guppylang_internals.tys.var import ExistentialVar
 
 if TYPE_CHECKING:
-    from guppylang_internals.diagnostic import SubDiagnostic
+    from guppylang_internals.diagnostic import Error, SubDiagnostic
 
 
 # Mapping from unary AST op to dunder method and display name
@@ -1600,7 +1601,9 @@ def adapt_function_value(
         and isinstance(target, FunctionType)
         and can_adapt_function(source, target)
     ):
-        raise borrowing_mismatch_error(node, target, source, kind)
+        err = TypeMismatchError(node, target, source, kind)
+        add_underspecified_bounds_note(err, source, target)
+        raise GuppyTypeError(err)
     return with_type(target, with_loc(node, FunctionCoercion(node, source, target)))
 
 
@@ -1619,14 +1622,16 @@ def borrowing_differs(act: Type, exp: Type) -> bool:
     return unify(exp, act, {}) is not None and needs_adaptation(act, exp)
 
 
-def borrowing_mismatch_error(
-    node: AstNode, exp: Type, act: Type, kind: str = "expression"
-) -> GuppyTypeError:
-    """The error for values whose type borrows function arguments differently than
-    expected and that can't be adapted."""
-    err = TypeMismatchError(node, exp, act, kind)
-    err.add_sub_diagnostic(TypeMismatchError.BorrowingDiffers(None))
-    return GuppyTypeError(err)
+def add_underspecified_bounds_note(err: "Error", act: Type, exp: Type) -> None:
+    """Explains a mismatch between two types that only differ in which function
+    arguments are borrowed, unless the types already show the difference."""
+    if isinstance(act, FunctionDefType):
+        act = act.sig
+    # If one of the arguments is annotated as `@owned`, the difference is visible in
+    # the types. Otherwise, the argument is borrowed without that being visible, which
+    # only happens if its type is a generic parameter that isn't `Copy`
+    if not ownership_differs(act, exp):
+        err.add_sub_diagnostic(TypeMismatchError.UnderspecifiedBounds(None))
 
 
 def try_coerce_to(
@@ -2067,7 +2072,9 @@ def check_call(
         if subst is None:
             raise GuppyTypeError(TypeMismatchError(node, ty, synth, kind))
         else:
-            check_call_result_borrowing(synth, ty.substitute(subst), subst, node, kind)
+            check_call_result_needs_no_adaptation(
+                synth, ty.substitute(subst), subst, node, kind
+            )
             return inputs, subst, inst
     except GuppyTypeInferenceError:
         pass
@@ -2117,7 +2124,7 @@ def check_call(
 
     # Finally, check that the instantiation respects the linearity requirements
     check_inst(func_ty, inst, node)
-    check_call_result_borrowing(act_ty, exp_ty, subst, node, kind)
+    check_call_result_needs_no_adaptation(act_ty, exp_ty, subst, node, kind)
 
     # Register this call in the callgraph.
     if callee is not None:
@@ -2126,7 +2133,7 @@ def check_call(
     return inputs, subst, inst
 
 
-def check_call_result_borrowing(
+def check_call_result_needs_no_adaptation(
     act: Type, exp: Type, subst: Subst, node: AstNode, kind: str
 ) -> None:
     """Checks that the result of a call borrows function arguments as expected.
@@ -2136,7 +2143,9 @@ def check_call_result_borrowing(
     """
     # See `check_type_against` for why we leave bound violations to the caller
     if needs_adaptation(act, exp) and not _violates_bounds(subst):
-        raise borrowing_mismatch_error(node, exp, act, kind)
+        err = TypeMismatchError(node, exp, act, kind)
+        add_underspecified_bounds_note(err, act, exp)
+        raise GuppyTypeError(err)
 
 
 def check_all_solved(

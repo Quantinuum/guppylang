@@ -1057,16 +1057,28 @@ def needs_adaptation(source: Type, target: Type) -> bool:
     Borrowed arguments are handed back as extra Hugr outputs, so if this returns
     `True`, values of the two types have different Hugr representations.
     """
+    return _input_flag_differs(source, target, InputFlags.Inout)
+
+
+def ownership_differs(source: Type, target: Type) -> bool:
+    """Whether two unifiable types differ in which function arguments are `@owned`,
+    including functions nested inside other types."""
+    return _input_flag_differs(source, target, InputFlags.Owned)
+
+
+def _input_flag_differs(source: Type, target: Type, flag: InputFlags) -> bool:
+    """Whether a function input has the given flag in only one of two unifiable types,
+    including functions nested inside other types."""
     match source, target:
         case FunctionType(), FunctionType():
             return any(
-                (InputFlags.Inout in s.flags) != (InputFlags.Inout in t.flags)
-                or needs_adaptation(s.ty, t.ty)
+                (flag in s.flags) != (flag in t.flags)
+                or _input_flag_differs(s.ty, t.ty, flag)
                 for s, t in zip(source.inputs, target.inputs, strict=True)
-            ) or needs_adaptation(source.output, target.output)
+            ) or _input_flag_differs(source.output, target.output, flag)
         case ParametrizedTypeBase(), ParametrizedTypeBase():
             return any(
-                needs_adaptation(s.ty, t.ty)
+                _input_flag_differs(s.ty, t.ty, flag)
                 for s, t in zip(source.args, target.args, strict=True)
                 if isinstance(s, TypeArg) and isinstance(t, TypeArg)
             )
@@ -1093,7 +1105,7 @@ def can_adapt_function(source: FunctionType, target: FunctionType) -> bool:
         return False
     for src, dst in zip(source.inputs, target.inputs, strict=True):
         # Functions that are passed as arguments are only known at runtime, so they
-        # can't be adapted themselves (see `adapt_function_value`)
+        # can't be adapted themselves (see `adapt_function_value`).
         if needs_adaptation(src.ty, dst.ty):
             return False
         src_borrow = InputFlags.Inout in src.flags
@@ -1107,7 +1119,7 @@ def can_adapt_function(source: FunctionType, target: FunctionType) -> bool:
             return False
         if (src.flags & InputFlags.Comptime) != (dst.flags & InputFlags.Comptime):
             return False
-    # The same goes for returned functions
+    # The same goes for returned functions.
     return not needs_adaptation(source.output, target.output)
 
 

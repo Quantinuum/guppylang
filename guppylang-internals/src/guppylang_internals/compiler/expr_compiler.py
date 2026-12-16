@@ -498,7 +498,7 @@ class ExprCompiler(CompilerBase, AstVisitor[Wire]):
 
     def visit_FunctionCoercion(self, node: FunctionCoercion) -> Wire:
         # The checker only adapts functions that are referred to by name, so the
-        # adapter can call the function directly without capturing anything
+        # adapter can call the function directly without capturing anything.
         match node.func:
             case GlobalName(def_id=def_id):
                 inst: Inst = ()
@@ -525,9 +525,9 @@ class ExprCompiler(CompilerBase, AstVisitor[Wire]):
         outputs: list[Wire] = list(call[:num_returns])
         handed_back = iter(call[num_returns:])
         for arg, src, dst in zip(args, source.inputs, target.inputs, strict=True):
-            # If the function doesn't hand an argument back, we hand back our copy
+            # If the function doesn't hand an argument back, we hand back our copy.
             updated = next(handed_back) if InputFlags.Inout in src.flags else arg
-            # If the caller doesn't expect an argument back, it is dropped
+            # If the caller doesn't expect an argument back, it is dropped.
             if InputFlags.Inout in dst.flags:
                 outputs.append(updated)
         adapter.set_outputs(*outputs)

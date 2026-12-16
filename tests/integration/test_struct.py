@@ -358,7 +358,7 @@ def test_comptime_attribute_access(validate):
     validate(main.compile_function())
 
 
-def test_function_type_field(validate) -> None:
+def test_generic_function_type_field(validate) -> None:
     @guppy.struct
     class Test[T]:
         f: Function[[T], None]
