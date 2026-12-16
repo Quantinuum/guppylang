@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING, ClassVar
 from guppylang_internals.diagnostic import Error, Help, Note
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from guppylang_internals.definition.util import CheckedField
     from guppylang_internals.tys.const import Const
     from guppylang_internals.tys.param import TypeParam
@@ -290,6 +292,27 @@ class NotCallableError(Error):
     title: ClassVar[str] = "Not callable"
     span_label: ClassVar[str] = "Expected a function, got expression of type `{actual}`"
     actual: Type
+
+
+@dataclass(frozen=True)
+class AbsentNamedArgument(Error):
+    title: ClassVar[str] = "No such named argument `{argument}`"
+    span_label: ClassVar[str] = "No named argument `{argument}`. {available}"
+
+    argument: str
+    available_arguments: Sequence[str]
+
+    @property
+    def available(self) -> str:
+        if not self.available_arguments:
+            return "Callee doesn't have named arguments."
+        set_str: str = ", ".join(f"`{name}`" for name in self.available_arguments)
+        return f"Expected one of: {set_str}."
+
+    @dataclass(frozen=True)
+    class CalleeDefinedHere(Note):
+        span_label: ClassVar[str] = "Callee `{name}` defined here"
+        name: str
 
 
 @dataclass(frozen=True)

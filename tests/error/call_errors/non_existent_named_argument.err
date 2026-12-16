@@ -1,0 +1,14 @@
+Error: No such named argument `y` (at $FILE:13:19)
+   | 
+11 | @guppy
+12 | def main() -> int:
+13 |     return foo(57, y=42)
+   |                    ^^^^ No named argument `y`. Expected one of: `x`, `z`.
+
+Note:
+   | 
+ 6 | @guppy
+ 7 | def foo(x: int, z:int) -> int:
+   | ------------------------------ Callee `foo` defined here
+
+Guppy compilation failed due to 1 previous error

@@ -22,6 +22,7 @@ from guppylang_internals.checker.core import Context, Globals
 from guppylang_internals.checker.expr_checker import (
     check_call,
     make_global_call,
+    resolve_named_args,
     synthesize_call,
 )
 from guppylang_internals.checker.func_checker import check_signature
@@ -270,24 +271,35 @@ class CustomFunctionDef(CallableDef, CheckableGenericDef, CallableEffects):
 
     @override
     def check_call(
-        self, args: list[ast.expr], ty: Type, node: ast.Call, ctx: Context
+        self,
+        args: list[ast.expr],
+        named_args: list[ast.keyword],
+        ty: Type,
+        node: ast.Call,
+        ctx: Context,
     ) -> tuple[ast.expr, Subst]:
         """Checks the return type of a function call against a given type.
 
         This is done by invoking the provided `CustomCallChecker`.
         """
+        args = resolve_named_args(args, named_args, self.ty.input_name_positions, self)
         with self.call_checker._setup(ctx, node, self) as checker:
             new_node, subst = checker.check(args, ty)
         return with_type(ty, with_loc(node, new_node)), subst
 
     @override
     def synthesize_call(
-        self, args: list[ast.expr], node: AstNode, ctx: "Context"
+        self,
+        args: list[ast.expr],
+        named_args: list[ast.keyword],
+        node: AstNode,
+        ctx: "Context",
     ) -> tuple[ast.expr, Type]:
         """Synthesizes the return type of a function call.
 
         This is done by invoking the provided `CustomCallChecker`.
         """
+        args = resolve_named_args(args, named_args, self.ty.input_name_positions, self)
         with self.call_checker._setup(ctx, node, self) as checker:
             new_node, ty = checker.synthesize(args)
         return with_type(ty, with_loc(node, new_node)), ty
