@@ -7,7 +7,7 @@ the builtins to avoid raising the `TypeError` in that case.
 """
 
 import builtins
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from typing import Any
 
@@ -67,7 +67,7 @@ def len(x: Any) -> Any:
 
 
 @contextmanager
-def mock_builtins(f: Callable[..., Any]) -> Iterator[None]:
+def mock_builtins(f: Callable[..., Any]) -> Generator[None, None, None]:
     # References to builtins inside `f` are looked up in `f.__builtins__`.
     # Unfortunately, this is a readonly attribute so we can't assign a new dict to it.
     # Mutating in-place is also a bad idea since this would also mutate the `builtins`

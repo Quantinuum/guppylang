@@ -1,6 +1,6 @@
 import ast
 import inspect
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, ClassVar, cast
@@ -387,7 +387,7 @@ def trace_call(func: CallableDef, *args: Any) -> Any:
 @contextmanager
 def add_generic_to_function_globals(
     f: Callable[..., Any], generic_values: dict[str, Any]
-) -> Iterator[None]:
+) -> Generator[None, None, None]:
     """Context manager that updates the given function to allow access to the
     instantiation of generic parameters."""
     # There are two ways a function can refer to a type variable. Variables defined on

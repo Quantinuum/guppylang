@@ -1,5 +1,5 @@
 import ast
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Generator, Iterable, Iterator, Sequence
 from contextlib import AbstractContextManager, ExitStack, contextmanager
 from typing import Any, TypeGuard
 
@@ -141,7 +141,7 @@ class ExprCompiler(CompilerBase, AstVisitor[Wire]):
     @contextmanager
     def _new_dfcontainer(
         self, inputs: list[PlaceNode], builder: DFBuilder
-    ) -> Iterator[None]:
+    ) -> Generator[None, None, None]:
         """Context manager to build a graph inside a new `DFContainer`.
 
         Automatically updates `self.dfg` and makes the inputs available.
@@ -166,7 +166,7 @@ class ExprCompiler(CompilerBase, AstVisitor[Wire]):
         just_inputs_vars: list[PlaceNode],
         loop_vars: list[PlaceNode],
         break_predicate: PlaceNode,
-    ) -> Iterator[None]:
+    ) -> Generator[None, None, None]:
         """Context manager to build a graph inside a new `TailLoop` node.
 
         Automatically adds the `Output` node to the loop body once the context manager
@@ -193,7 +193,7 @@ class ExprCompiler(CompilerBase, AstVisitor[Wire]):
         outputs: list[PlaceNode],
         conditional: CondBuilder,
         case_id: int,
-    ) -> Iterator[None]:
+    ) -> Generator[None, None, None]:
         """Context manager to build a graph inside a new `Case` node.
 
         Automatically adds the `Output` node once the context manager exits.
@@ -221,12 +221,12 @@ class ExprCompiler(CompilerBase, AstVisitor[Wire]):
         only_false_inputs_ = only_false_inputs or []
 
         @contextmanager
-        def true_case() -> Iterator[None]:
+        def true_case() -> Generator[None, None, None]:
             with self._new_case(only_true_inputs_ + inputs, outputs, conditional, 1):
                 yield
 
         @contextmanager
-        def false_case() -> Iterator[None]:
+        def false_case() -> Generator[None, None, None]:
             with self._new_case(only_false_inputs_ + inputs, outputs, conditional, 0):
                 yield
             # Update the DFG with the outputs from the Conditional node
@@ -236,7 +236,9 @@ class ExprCompiler(CompilerBase, AstVisitor[Wire]):
         return true_case(), false_case()
 
     @contextmanager
-    def _if_true(self, cond: ast.expr, inputs: list[PlaceNode]) -> Iterator[None]:
+    def _if_true(
+        self, cond: ast.expr, inputs: list[PlaceNode]
+    ) -> Generator[None, None, None]:
         """Context manager to build a graph inside the `true` case of a `Conditional`
 
         In the `false` case, the inputs are outputted as is.
@@ -689,7 +691,7 @@ class ExprCompiler(CompilerBase, AstVisitor[Wire]):
     @contextmanager
     def _build_generators(
         self, gens: list[DesugaredGenerator], loop_vars: list[Variable]
-    ) -> Iterator[None]:
+    ) -> Generator[None, None, None]:
         """Context manager to build and enter the `TailLoop`s for a list of generators.
 
         The provided `loop_vars` will be threaded through and will be available inside

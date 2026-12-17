@@ -1,6 +1,6 @@
 import functools
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from types import TracebackType
@@ -66,7 +66,7 @@ ExceptHook = Callable[[type[BaseException], BaseException, TracebackType | None]
 
 
 @contextmanager
-def exception_hook(hook: ExceptHook) -> Iterator[None]:
+def exception_hook(hook: ExceptHook) -> Generator[None, None, None]:
     """Sets a custom `excepthook` for the scope of a 'with' block."""
     try:
         # Check if we're inside a jupyter notebook since it uses its own exception
@@ -103,7 +103,7 @@ def exception_hook(hook: ExceptHook) -> Iterator[None]:
 
 
 @contextmanager
-def saved_exception_hook() -> Iterator[None]:
+def saved_exception_hook() -> Generator[None, None, None]:
     """Restores `sys.excepthook` to its current value after the 'with' block exits.
 
     Unlike `exception_hook`, this does not install a new hook — it simply guarantees
