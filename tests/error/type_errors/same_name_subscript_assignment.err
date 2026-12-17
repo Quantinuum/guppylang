@@ -1,0 +1,11 @@
+Error: Type mismatch (at $FILE:9:4)
+  | 
+7 | @guppy
+8 | def main(xs: array[same_name_a.MyType, 2] @ owned, value: same_name_b.MyType) -> None:
+9 |     xs[0] = value
+  |     ^^^^^ Cannot assign expression of type
+  |           `tests.error.type_errors.modules.same_name_b.MyType` to
+  |           array element of type
+  |           `tests.error.type_errors.modules.same_name_a.MyType`
+
+Guppy compilation failed due to 1 previous error
