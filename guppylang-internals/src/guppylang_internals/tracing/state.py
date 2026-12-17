@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -71,7 +71,7 @@ def get_tracing_state() -> TracingState:
 
 
 @contextmanager
-def set_tracing_state(state: TracingState) -> Iterator[None]:
+def set_tracing_state(state: TracingState) -> Generator[None, None, None]:
     """Context manager to update tracing state for the duration of a code block."""
     token = _STATE.set(state)
     try:

@@ -43,7 +43,7 @@ from guppylang.optimizer import OptimizationLevel, OptimizerInstance
 
 if TYPE_CHECKING:
     import ast
-    from collections.abc import Iterator, Sequence
+    from collections.abc import Generator, Sequence
 
     from hugr.hugr import Hugr
     from hugr.package import Package
@@ -72,7 +72,7 @@ def _update_generator_metadata(hugr: Hugr[Any]) -> None:
 
 
 @contextmanager
-def _temporary_debug_mode(enable: bool) -> Iterator[None]:
+def _temporary_debug_mode(enable: bool) -> Generator[None, None, None]:
     """If not already enabled, temporarily enable debug mode for a single compile
     call."""
     changed = enable and not debug_mode_enabled()
