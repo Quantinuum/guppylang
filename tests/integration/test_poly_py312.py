@@ -3,10 +3,10 @@
 from guppylang import array, qubit
 from guppylang.decorator import guppy
 from guppylang.std.builtins import Controllable, Daggerable, Unitary
-from guppylang.std.lang import Copy, Drop, owned, comptime
+from guppylang.std.lang import Copy, Drop, Function, owned, comptime
 from guppylang.std.num import nat
 from guppylang.std.option import Option, nothing
-from guppylang.std.quantum import discard_array, h
+from guppylang.std.quantum import discard, discard_array, h
 
 
 def test_function(validate):
@@ -495,3 +495,115 @@ def test_struct_unused_param(validate):
         # We're also allowed to drop all of them
 
     validate(main.compile_function())
+
+
+def test_generic_borrowed_callback(run_int_fn):
+    """A function taking an `int` by value can be passed where a generic function type
+    borrows its argument.
+
+    The argument of `Function[[T], bool]` is borrowed since `T` might not be copyable,
+    and it stays borrowed for `T := int`.
+    """
+
+    @guppy
+    def apply[T](value: T, predicate: Function[[T], bool]) -> bool:
+        return predicate(value)
+
+    @guppy
+    def invoke[T](
+        value: T,
+        predicate: Function[[T], bool],
+        caller: Function[[T, Function[[T], bool]], bool],
+    ) -> bool:
+        return caller(value, predicate)
+
+    @guppy
+    def positive(value: int) -> bool:
+        return value > 0
+
+    @guppy
+    def borrow_qubit(q: qubit) -> bool:
+        h(q)
+        return True
+
+    @guppy.comptime
+    def traced(value: int) -> bool:
+        return apply(value, positive)
+
+    @guppy
+    def main() -> int:
+        q = qubit()
+        # `positive` takes its `int` by value, so it needs an adapter ...
+        a = apply(1, positive)
+        # ... also if `T` is given explicitly ...
+        b = apply[int](1, positive)
+        # ... and inside a comptime function
+        c = traced(1)
+        # `borrow_qubit` already borrows its argument, so it is passed as is
+        d = apply(q, borrow_qubit)
+        # The same goes for `apply[int]`, whose type borrows exactly like `caller`
+        e = invoke(1, positive, apply[int])
+        discard(q)
+        return int(a and b and c and d and e)
+
+    run_int_fn(main, expected=1, num_qubits=1)
+
+
+def test_generic_owned_callback(validate):
+    """Functions that take ownership of their argument need no adapter.
+
+    Owned arguments are never borrowed, so `consume_qubit` already has the type that
+    `apply` expects for `T := qubit`.
+    """
+
+    @guppy
+    def apply[T](value: T @ owned, consume: Function[[T @ owned], bool]) -> bool:
+        return consume(value)
+
+    @guppy
+    def consume_qubit(value: qubit @ owned) -> bool:
+        discard(value)
+        return True
+
+    @guppy
+    def main(q: qubit @ owned) -> bool:
+        return apply(q, consume_qubit)
+
+    validate(main.compile_function())
+
+
+def test_adapt_named_functions(run_int_fn):
+    """Functions are adapted in all the places where they can be referred to by name:
+    struct constructors, field assignments, local variables, and tuple literals."""
+
+    @guppy.struct
+    class Box[T]:
+        f: Function[[T], int]
+
+    @guppy
+    def call_both[T](x: T, fs: tuple[Function[[T], int], Function[[T], int]]) -> int:
+        f, g = fs
+        return f(x) + g(x)
+
+    @guppy
+    def inc(x: int) -> int:
+        return x + 1
+
+    @guppy
+    def double(x: int) -> int:
+        return 2 * x
+
+    @guppy
+    def main() -> int:
+        # Struct constructor: inc(1) == 2
+        b = Box(inc)
+        x = b.f(1)
+        # Field assignment: double(3) == 6
+        b.f = double
+        y = b.f(3)
+        # Local variable and tuple literal: inc(1) + double(1) == 4
+        f = inc
+        z = call_both(1, (f, double))
+        return 100 * x + 10 * y + z
+
+    run_int_fn(main, expected=264)

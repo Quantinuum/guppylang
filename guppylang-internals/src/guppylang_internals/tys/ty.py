@@ -1050,6 +1050,79 @@ def rows_to_hugr(rows: Sequence[TypeRow], ctx: ToHugrContext) -> list[ht.TypeRow
     return [row_to_hugr(row, ctx) for row in rows]
 
 
+def needs_adaptation(source: Type, target: Type) -> bool:
+    """Whether two unifiable types differ in which function arguments are borrowed,
+    including functions nested inside other types.
+
+    Borrowed arguments are handed back as extra Hugr outputs, so if this returns
+    `True`, values of the two types have different Hugr representations.
+    """
+    return _input_flag_differs(source, target, InputFlags.Inout)
+
+
+def ownership_differs(source: Type, target: Type) -> bool:
+    """Whether two unifiable types differ in which function arguments are `@owned`,
+    including functions nested inside other types."""
+    return _input_flag_differs(source, target, InputFlags.Owned)
+
+
+def _input_flag_differs(source: Type, target: Type, flag: InputFlags) -> bool:
+    """Whether a function input has the given flag in only one of two unifiable types,
+    including functions nested inside other types."""
+    match source, target:
+        case FunctionType(), FunctionType():
+            return any(
+                (flag in s.flags) != (flag in t.flags)
+                or _input_flag_differs(s.ty, t.ty, flag)
+                for s, t in zip(source.inputs, target.inputs, strict=True)
+            ) or _input_flag_differs(source.output, target.output, flag)
+        case ParametrizedTypeBase(), ParametrizedTypeBase():
+            return any(
+                _input_flag_differs(s.ty, t.ty, flag)
+                for s, t in zip(source.args, target.args, strict=True)
+                if isinstance(s, TypeArg) and isinstance(t, TypeArg)
+            )
+    return False
+
+
+def can_adapt_function(source: FunctionType, target: FunctionType) -> bool:
+    """Whether a function of type `source` can be wrapped into one of type `target`
+    that borrows its arguments differently.
+
+    The wrapper calls the function and bridges the difference by copying or dropping
+    arguments, so this is only possible if the arguments in question allow that.
+    """
+    if (
+        source.parametrized
+        or target.parametrized
+        or len(source.inputs) != len(target.inputs)
+    ):
+        return False
+    if (
+        target.unitary_flags & source.unitary_flags != target.unitary_flags
+        or source.comptime_args != target.comptime_args
+    ):
+        return False
+    for src, dst in zip(source.inputs, target.inputs, strict=True):
+        # Functions that are passed as arguments are only known at runtime, so they
+        # can't be adapted themselves (see `adapt_function_value`).
+        if needs_adaptation(src.ty, dst.ty):
+            return False
+        src_borrow = InputFlags.Inout in src.flags
+        dst_borrow = InputFlags.Inout in dst.flags
+        # Borrowing a consumed input leaves an extra output to discard. Calling
+        # a consuming function from a borrow must retain a copy for write-back.
+        if src_borrow != dst_borrow and (
+            (src_borrow and not src.ty.droppable)
+            or (dst_borrow and not src.ty.copyable)
+        ):
+            return False
+        if (src.flags & InputFlags.Comptime) != (dst.flags & InputFlags.Comptime):
+            return False
+    # The same goes for returned functions.
+    return not needs_adaptation(source.output, target.output)
+
+
 def unify(s: Type, t: Type, subst: "Subst | None") -> "Subst | None":
     """Computes a most general unifier for two types or constants.
 

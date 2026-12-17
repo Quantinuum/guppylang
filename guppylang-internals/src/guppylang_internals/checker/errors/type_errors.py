@@ -39,6 +39,14 @@ class TypeMismatchError(Error):
         param: str
         illegal_inst: Type | Const
 
+    @dataclass(frozen=True)
+    class UnderspecifiedBounds(Note):
+        message: ClassVar[str] = (
+            "The types appear to be the same, but differ in how a function argument "
+            "is borrowed. This is caused by a generic type parameter with "
+            "underspecified bounds and cannot be adapted in this case."
+        )
+
 
 @dataclass(frozen=True)
 class UnitaryFlagMismatchHint(Note):

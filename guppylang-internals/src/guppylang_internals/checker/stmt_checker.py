@@ -18,6 +18,7 @@ from typing import ClassVar, cast
 from guppylang_internals.ast_util import (
     AstVisitor,
     get_type,
+    get_type_opt,
     with_loc,
     with_type,
 )
@@ -52,7 +53,10 @@ from guppylang_internals.checker.errors.type_errors import (
 from guppylang_internals.checker.expr_checker import (
     ExprChecker,
     ExprSynthesizer,
+    add_underspecified_bounds_note,
+    borrowing_differs,
     check_place_assignable,
+    is_named_function,
     register_effects,
     synthesize_comprehension,
     try_coerce_to,
@@ -182,15 +186,19 @@ class StmtChecker(AstVisitor[BBStatement]):
         tmp_rhs_var = with_loc(
             rhs, with_type(rhs_ty, PlaceNode(Variable(next(tmp_vars), rhs_ty, rhs)))
         )
+        is_named_rhs = is_named_function(rhs) and get_type_opt(rhs) == rhs_ty
         coerced = None
         if field.ty != rhs_ty:
-            coerced = try_coerce_to(rhs_ty, field.ty, tmp_rhs_var, self.ctx)
+            coerced = try_coerce_to(
+                rhs_ty, field.ty, rhs if is_named_rhs else tmp_rhs_var, self.ctx
+            )
             if coerced is None:
                 # TODO: Get hold of a span for the RHS and use a regular
                 # `TypeMismatchError` instead (maybe with a custom hint).
-                raise GuppyTypeError(
-                    AssignFieldTypeMismatchError(attr_span, rhs_ty, field)
-                )
+                err = AssignFieldTypeMismatchError(attr_span, rhs_ty, field)
+                if borrowing_differs(rhs_ty, field.ty):
+                    add_underspecified_bounds_note(err, rhs_ty, field.ty)
+                raise GuppyTypeError(err)
         if not isinstance(value, PlaceNode):
             # For now we complain if someone tries to assign to something that is not a
             # place, e.g. `f().a = 4`. This would only make sense if there is another

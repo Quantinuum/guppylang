@@ -125,6 +125,25 @@ class DummyGenericParamValue(ast.Name):
     __reduce_ex__ = object.__reduce_ex__
 
 
+class FunctionCoercion(ast.expr):
+    """Adapts a function to a type that borrows its arguments differently.
+
+    `func` must refer to the function by name, since the adapter emitted by the
+    compiler calls it directly. See `guppylang_internals.tys.ty.needs_adaptation`.
+    """
+
+    _fields = ("func",)
+
+    def __init__(self, func: ast.expr, source: FunctionType, target: FunctionType):
+        super().__init__()
+        self.func = func
+        self.source_ty = source
+        self.target_ty = target
+
+    __reduce__ = object.__reduce__
+    __reduce_ex__ = object.__reduce_ex__
+
+
 class LocalCall(ast.expr):
     func: ast.expr
     args: list[ast.expr]
