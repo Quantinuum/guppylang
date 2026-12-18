@@ -3,11 +3,11 @@ revision = 5
 requires-python = ">=3.12, <4"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_machine == 'x86_64' and sys_platform == 'darwin'",
-    "(python_full_version >= '3.15' and platform_machine != 'x86_64') or (python_full_version >= '3.15' and sys_platform != 'darwin')",
+    "python_full_version >= '3.15' and (platform_machine != 'x86_64' or sys_platform != 'darwin')",
     "python_full_version == '3.14.*' and platform_machine == 'x86_64' and sys_platform == 'darwin'",
-    "(python_full_version == '3.14.*' and platform_machine != 'x86_64') or (python_full_version == '3.14.*' and sys_platform != 'darwin')",
+    "python_full_version == '3.14.*' and (platform_machine != 'x86_64' or sys_platform != 'darwin')",
     "python_full_version < '3.14' and platform_machine == 'x86_64' and sys_platform == 'darwin'",
-    "(python_full_version < '3.14' and platform_machine != 'x86_64') or (python_full_version < '3.14' and sys_platform != 'darwin')",
+    "python_full_version < '3.14' and (platform_machine != 'x86_64' or sys_platform != 'darwin')",
 ]
 
 [manifest]
@@ -806,7 +806,7 @@ requires-dist = [
     { name = "guppylang-internals", editable = "guppylang-internals" },
     { name = "numpy", specifier = ">=2.2.6,<3" },
     { name = "pytket", specifier = ">=2.7.0" },
-    { name = "selene-hugr-qis-compiler", specifier = "~=0.5.3" },
+    { name = "selene-hugr-qis-compiler", specifier = "~=0.5.4" },
     { name = "selene-sim", specifier = "~=0.3.5" },
     { name = "tqdm", specifier = ">=4.70.0" },
 ]
@@ -827,11 +827,11 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "hugr", specifier = "~=0.18.6" },
+    { name = "hugr", specifier = "~=0.18.9" },
     { name = "networkx", specifier = ">=3.4.2" },
     { name = "pytket", specifier = ">=2.18.1" },
-    { name = "tket", extras = ["pytket"], specifier = "~=0.15.16" },
-    { name = "tket-exts", specifier = "~=0.14.0" },
+    { name = "tket", extras = ["pytket"], specifier = "~=0.15.18" },
+    { name = "tket-exts", specifier = "~=0.14.4" },
     { name = "typing-extensions", specifier = ">=4.9.0,<5" },
     { name = "wasmtime", specifier = ">=38.0,<48.1" },
 ]
@@ -1120,7 +1120,7 @@ dependencies = [
     { name = "nbformat" },
     { name = "packaging" },
     { name = "prometheus-client" },
-    { name = "pywinpty", marker = "(os_name == 'nt' and platform_machine != 'x86_64') or (os_name == 'nt' and sys_platform != 'darwin')" },
+    { name = "pywinpty", marker = "os_name == 'nt'" },
     { name = "pyzmq" },
     { name = "send2trash" },
     { name = "terminado" },
@@ -1138,7 +1138,7 @@ name = "jupyter-server-terminals"
 version = "0.5.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "pywinpty", marker = "(os_name == 'nt' and platform_machine != 'x86_64') or (os_name == 'nt' and sys_platform != 'darwin')" },
+    { name = "pywinpty", marker = "os_name == 'nt'" },
     { name = "terminado" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/f4/a7/bcd0a9b0cbba88986fe944aaaf91bfda603e5a50bda8ed15123f381a3b2f/jupyter_server_terminals-0.5.4.tar.gz", hash = "sha256:bbda128ed41d0be9020349f9f1f2a4ab9952a73ed5f5ac9f1419794761fb87f5", size = 31770, upload-time = "2026-01-14T16:53:20.213Z" }
@@ -1377,9 +1377,9 @@ name = "llvmlite"
 version = "0.50.0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "(python_full_version >= '3.15' and platform_machine != 'x86_64') or (python_full_version >= '3.15' and sys_platform != 'darwin')",
-    "(python_full_version == '3.14.*' and platform_machine != 'x86_64') or (python_full_version == '3.14.*' and sys_platform != 'darwin')",
-    "(python_full_version < '3.14' and platform_machine != 'x86_64') or (python_full_version < '3.14' and sys_platform != 'darwin')",
+    "python_full_version >= '3.15' and (platform_machine != 'x86_64' or sys_platform != 'darwin')",
+    "python_full_version == '3.14.*' and (platform_machine != 'x86_64' or sys_platform != 'darwin')",
+    "python_full_version < '3.14' and (platform_machine != 'x86_64' or sys_platform != 'darwin')",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/11/c5/907cec40688a34eb489cded74d555e1ee4af8cf49d83e03dba2c2d4cfe27/llvmlite-0.50.0.tar.gz", hash = "sha256:f2a2cd6ec9ffcc1b7147dea0d7a49efebf17a2b434e0c2844fe175999d571eb4", size = 194522, upload-time = "2026-09-29T18:44:46.782Z" }
 wheels = [
@@ -3174,7 +3174,7 @@ version = "0.18.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ptyprocess", marker = "os_name != 'nt'" },
-    { name = "pywinpty", marker = "(os_name == 'nt' and platform_machine != 'x86_64') or (os_name == 'nt' and sys_platform != 'darwin')" },
+    { name = "pywinpty", marker = "os_name == 'nt'" },
     { name = "tornado" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/8a/11/965c6fd8e5cc254f1fe142d547387da17a8ebfd75a3455f637c663fb38a0/terminado-0.18.1.tar.gz", hash = "sha256:de09f2c4b85de4765f7714688fff57d3e75bad1f909b589fde880460c753fd2e", size = 32701, upload-time = "2024-03-12T14:34:39.026Z" }
@@ -3196,20 +3196,20 @@ wheels = [
 
 [[package]]
 name = "tket"
-version = "0.15.16"
+version = "0.15.18"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "hugr" },
     { name = "tket-eccs" },
     { name = "tket-exts" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/79/89/dcec361481b159ef8aa987eb47b70363e5feaf4f623496b26944ab801903/tket-0.15.16.tar.gz", hash = "sha256:e489a135d268ec3ffe26dfc7666b227657030cc8acfa88c9eaf1cc9cb1ff4e09", size = 891283, upload-time = "2026-11-24T18:06:01.417Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c8/5a/c4cc4c26e41c8c9be1fd2d382419510e78362b7da7531074e8bb27eeb2b4/tket-0.15.18.tar.gz", hash = "sha256:063fd3fcf0247e0985a54a35462399ca095ad5059c1cdc2d82c552b88d80b63e", size = 918605, upload-time = "2026-12-04T17:35:05.355Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/57/da/d9731589b1ab15bb654e9e866efcbf7591f623377a2e9ff7540b156f3e22/tket-0.15.16-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:b42ec39b8bcd102c65e7dfdfea1d2a90e7fe8d99a91daf9541c22684cc3782d6", size = 12067366, upload-time = "2026-11-24T18:05:47.212Z" },
-    { url = "https://files.pythonhosted.org/packages/11/e1/7d0475451ab0190bcc640d31b6fe133abb4d0944ab5009cbf2527c338f3b/tket-0.15.16-cp310-abi3-macosx_11_0_x86_64.whl", hash = "sha256:02723c42764460ca49b9f8255073dde4cb49a76945b167bfca8f6b9b00b7d023", size = 13268050, upload-time = "2026-11-24T18:05:50.314Z" },
-    { url = "https://files.pythonhosted.org/packages/28/91/418370d42eabab291eb1c3bf4eb77aabe4fd5b217ecda39434e1c2c1ce4a/tket-0.15.16-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:b75c0c2ea9a0de57fe8ab876ce7a50277cbd14e41531b9da4d9966824e653de1", size = 14305715, upload-time = "2026-11-24T18:05:53.784Z" },
-    { url = "https://files.pythonhosted.org/packages/f3/5d/c6b83b451dbe3511774aa9dd11c377bc00556ab3182d13ebb5d1c2fc34d7/tket-0.15.16-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:2b51de1abab04b015f546c9205dc35fd899fa7d058e5083df88f700c82bcfa67", size = 15611381, upload-time = "2026-11-24T18:05:56.693Z" },
-    { url = "https://files.pythonhosted.org/packages/fd/2c/28598fd9616eca0744d6aa65176728aaef4f2e4e98909408f94e74741344/tket-0.15.16-cp310-abi3-win_amd64.whl", hash = "sha256:5fbce59a2b29d3c097ec663352e9fe88ad553e508ecb8435f53f79eaa02342c7", size = 12243048, upload-time = "2026-11-24T18:05:59.35Z" },
+    { url = "https://files.pythonhosted.org/packages/25/07/176cc9613a6a63f5c8132f115b5f20534720beaec8cb95b8f0092b563a17/tket-0.15.18-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:a30431121ca5d4bac78a5931327a8efae7667c923c34fc467d1ab6aa5cb34846", size = 12141109, upload-time = "2026-12-04T17:34:52.11Z" },
+    { url = "https://files.pythonhosted.org/packages/c4/4b/10a5525d4f6c1d5488714d3b7ea2ce1f06a1dbe458f085466b2da68cbe52/tket-0.15.18-cp310-abi3-macosx_11_0_x86_64.whl", hash = "sha256:c44cfac819424e7b97c8ff7f201c2480b11bffac00b4d38b07abe26a1e32f2d4", size = 13339767, upload-time = "2026-12-04T17:34:54.826Z" },
+    { url = "https://files.pythonhosted.org/packages/6f/f1/4d5116a78026f2c085080c7257add152d6d616b358052d11770cf67f3fc5/tket-0.15.18-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:1338cffc382dc135283450fe4c1c3c667614d8489c88a4f78a41f386fbcc3648", size = 14332155, upload-time = "2026-12-04T17:34:57.34Z" },
+    { url = "https://files.pythonhosted.org/packages/9f/82/a0884d017bd1642ad09214eca58c42216e9a26d71825f3b81bae04252ab2/tket-0.15.18-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:5063d09f8510e7f8676cdfb4024a2d9fcc0cadd2047dc0167c3df705cdce8ef3", size = 15604086, upload-time = "2026-12-04T17:35:00.293Z" },
+    { url = "https://files.pythonhosted.org/packages/7b/2c/5aa64741a649c76ef74c9164c49df38cd13a6988f8f47cf6974a7d1e28e2/tket-0.15.18-cp310-abi3-win_amd64.whl", hash = "sha256:ce6e6ba27cf12bd3225fb435c33db455b256621669e734e5546a881f156df021", size = 12293999, upload-time = "2026-12-04T17:35:03.033Z" },
 ]
 
 [package.optional-dependencies]

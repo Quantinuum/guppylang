@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 from hugr import ext, val
 from tket_exts import (
+    cell,
     debug,
     futures,
     global_phase,
@@ -18,6 +19,7 @@ from tket_exts import (
     wasm,
 )
 
+CELL_EXTENSION = cell()
 DEBUG_EXTENSION = debug()
 FUTURES_EXTENSION = futures()
 GLOBAL_PHASE_EXTENSION = global_phase()
@@ -34,6 +36,7 @@ ROTATION_EXTENSION = rotation()
 WASM_EXTENSION = wasm()
 
 TKET_EXTENSIONS = [
+    CELL_EXTENSION,
     DEBUG_EXTENSION,
     FUTURES_EXTENSION,
     GLOBAL_PHASE_EXTENSION,
