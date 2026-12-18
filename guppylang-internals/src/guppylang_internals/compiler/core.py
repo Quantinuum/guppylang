@@ -315,9 +315,9 @@ class CompilerContext(ToHugrContext):
             return self.global_funcs[const_id, mono_args], True
         func = self.module.module_root_builder().define_function(
             name=self.register_and_mangle_link_name(const_id.base_name),
-            input_types=func_ty.body.input,
-            output_types=func_ty.body.output,
-            type_params=func_ty.params,
+            input_types=list(func_ty.body.input),
+            output_types=list(func_ty.body.output),
+            type_params=list(func_ty.params),
         )
         self.global_funcs[const_id, mono_args] = func
         return func, False

@@ -59,8 +59,8 @@ def compile_modified_block(
 
     func_builder = dfg.builder.define_function(
         ctx.register_and_mangle_link_name("__WithBlock__"),
-        hugr_ty.input,
-        hugr_ty.output,
+        list(hugr_ty.input),
+        list(hugr_ty.output),
     )
     add_unitary_metadata(
         func_builder._raw.hugr[func_builder].metadata,

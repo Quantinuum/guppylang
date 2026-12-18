@@ -76,7 +76,7 @@ def compile_local_func_def(
     closure_ty = ht.FunctionType([*captured_types, *func_ty.input], func_ty.output)
     link_name = ctx.register_and_mangle_link_name(func.name)
     func_builder = dfg.builder.define_function(
-        link_name, closure_ty.input, closure_ty.output
+        link_name, list(closure_ty.input), list(closure_ty.output)
     )
 
     if debug_mode_enabled():

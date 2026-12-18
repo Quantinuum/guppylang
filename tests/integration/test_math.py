@@ -57,8 +57,8 @@ def test_unary_math(validate):
         ]
     }
     for op in math_ops:
-        assert op.outer_signature().input == [FLOAT_T]
-        assert op.outer_signature().output == [FLOAT_T]
+        assert op.outer_signature().input == (FLOAT_T,)
+        assert op.outer_signature().output == (FLOAT_T,)
 
 
 def test_binary_math(validate):
@@ -79,8 +79,8 @@ def test_binary_math(validate):
         f"arithmetic.math.{name}" for name in ["atan2", "pow", "fmod"]
     }
     for op in math_ops:
-        assert op.outer_signature().input == [FLOAT_T, FLOAT_T]
-        assert op.outer_signature().output == [FLOAT_T]
+        assert op.outer_signature().input == (FLOAT_T, FLOAT_T)
+        assert op.outer_signature().output == (FLOAT_T,)
 
 
 def test_module_qualified_math(validate):
