@@ -25,10 +25,7 @@ from guppylang_internals.error import (
     InternalGuppyError,
     pretty_errors,
 )
-from guppylang_internals.experimental import (
-    ExperimentalFeatureError,
-    are_experimental_features_enabled,
-)
+from guppylang_internals.experimental import check_custom_power_enabled
 from guppylang_internals.nodes import (
     AbortExpr,
     AnyCall,
@@ -705,12 +702,8 @@ def check_unitary_method[T](
             raise GuppyError(InvalidUnitaryMethodError(node, node.name, class_ast.name))
 
         kind = CustomModifierKind(method_name)
-        if kind.takes_power and not are_experimental_features_enabled():
-            raise GuppyError(
-                ExperimentalFeatureError(
-                    function_header_span(node), "Custom power implementations"
-                )
-            )
+        if kind.takes_power:
+            check_custom_power_enabled(function_header_span(node))
 
         # Check that no invalid metadata is present
         method_raw_def = method.wrapped
