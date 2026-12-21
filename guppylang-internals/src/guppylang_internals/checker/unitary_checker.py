@@ -25,6 +25,7 @@ from guppylang_internals.error import (
     InternalGuppyError,
     pretty_errors,
 )
+from guppylang_internals.experimental import check_custom_power_enabled
 from guppylang_internals.nodes import (
     AbortExpr,
     AnyCall,
@@ -700,6 +701,10 @@ def check_unitary_method[T](
         ):
             raise GuppyError(InvalidUnitaryMethodError(node, node.name, class_ast.name))
 
+        kind = CustomModifierKind(method_name)
+        if kind.takes_power:
+            check_custom_power_enabled(function_header_span(node))
+
         # Check that no invalid metadata is present
         method_raw_def = method.wrapped
         if method_raw_def.unitary_flags != UnitaryFlags.NoFlags:
@@ -720,5 +725,5 @@ def check_unitary_method[T](
                     function_header_span(node), "`@expected_qubits` decorator"
                 ).add_sub_diagnostic(InvalidExpectedQubit(None))
             )
-        custom_methods[CustomModifierKind(node.name)] = method_raw_def
+        custom_methods[kind] = method_raw_def
     return custom_methods

@@ -6,6 +6,7 @@ from guppylang_internals.ast_util import AstNode
 from guppylang_internals.checker.errors.generic import UnsupportedError
 from guppylang_internals.diagnostic import Error, Help
 from guppylang_internals.error import GuppyError
+from guppylang_internals.span import ToSpan
 
 EXPERIMENTAL_FEATURES_ENABLED = False
 
@@ -79,6 +80,11 @@ def check_lists_enabled(loc: AstNode | None = None) -> None:
         err = ExperimentalFeatureError(loc, "Lists")
         err.add_sub_diagnostic(NativePythonListsSuggestion(None))
         raise GuppyError(err)
+
+
+def check_custom_power_enabled(loc: ToSpan) -> None:
+    if not EXPERIMENTAL_FEATURES_ENABLED:
+        raise GuppyError(ExperimentalFeatureError(loc, "Custom power implementations"))
 
 
 def are_capturing_closures_enabled() -> bool:

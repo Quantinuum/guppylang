@@ -352,10 +352,15 @@ class _Guppy:
     ) -> builtins.type[T]:
         """Define a unitary custom function.
 
+        Custom power methods are experimental. Call
+        ``enable_experimental_features()`` before defining a class that uses them.
+
         .. code-block:: python
-            from guppylang import guppy
+            from guppylang import enable_experimental_features, guppy
             from guppylang.std.builtins import array, dagger, nat
             from guppylang.std.quantum import qubit
+
+            enable_experimental_features()
 
             @guppy.unitary
             class myGate:

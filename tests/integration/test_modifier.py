@@ -1533,7 +1533,7 @@ def test_custom_modifier(validate):
     validate(main.compile())
 
 
-def test_unitary_with_all_methods():
+def test_unitary_with_all_methods(use_experimental_features):
     @guppy.unitary
     class gate:
         @guppy(daggerable=True)
