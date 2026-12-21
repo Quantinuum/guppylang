@@ -440,3 +440,34 @@ def test_library_compiles_custom_dagger():
     ]
     # Automatic daggering of S would produce Sdg instead of the custom X.
     assert gate_names == ["X"]
+
+
+def test_custom_dagger_of_explicitly_specialized_call():
+    """The custom implementation is also used for a call with explicit type arguments.
+
+    Regression test for https://github.com/Quantinuum/guppylang/issues/2364.
+    """
+
+    @guppy.unitary
+    class custom_gate:
+        @guppy
+        def __call__[n: nat](q: qubit) -> None:
+            s(q)
+
+        @guppy
+        def daggered[n: nat](q: qubit) -> None:
+            x(q)
+
+    @guppy
+    def main(q: qubit) -> None:
+        with dagger:
+            custom_gate[2](q)
+
+    hugr = GuppyLibrary.from_members(main).compile().modules[0]
+    gate_names = [
+        data.op.op_def().name
+        for _, data in hugr.nodes()
+        if isinstance(data.op, ops.ExtOp)
+    ]
+    # Automatic daggering of S would produce Sdg instead of the custom X.
+    assert gate_names == ["X"]
