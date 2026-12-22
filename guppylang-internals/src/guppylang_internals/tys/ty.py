@@ -547,6 +547,16 @@ class FunctionType(ParametrizedTypeBase):
             names.append(inp.name)
         return names
 
+    @cached_property
+    def input_name_positions(self) -> dict[str, int]:
+        """Maps each input name to its position.
+
+        As a function `str->int`, this is the inverse of `input_names` (seen as
+        a function).
+        """
+        names = self.input_names
+        return {name: i for i, name in enumerate(names)} if names is not None else {}
+
     def cast(self) -> "Type":
         """Casts an implementor of `TypeBase` into a `Type`."""
         return self

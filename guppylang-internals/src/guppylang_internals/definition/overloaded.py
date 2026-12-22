@@ -144,10 +144,16 @@ class OverloadedFunctionDef(CompiledCallableDef, CallableDef):
 
     @override
     def check_call(
-        self, args: list[ast.expr], ty: Type, node: ast.Call, ctx: Context
+        self,
+        args: list[ast.expr],
+        named_args: list[ast.keyword],
+        ty: Type,
+        node: ast.Call,
+        ctx: Context,
     ) -> tuple[ast.expr, Subst]:
         new_node, subst = self._try_overloads(
             args,
+            named_args,
             node,
             ctx,
             checking=True,
@@ -157,10 +163,15 @@ class OverloadedFunctionDef(CompiledCallableDef, CallableDef):
 
     @override
     def synthesize_call(
-        self, args: list[ast.expr], node: AstNode, ctx: "Context"
+        self,
+        args: list[ast.expr],
+        named_args: list[ast.keyword],
+        node: AstNode,
+        ctx: "Context",
     ) -> tuple[ast.expr, Type]:
         new_node, ty = self._try_overloads(
             args,
+            named_args,
             node,
             ctx,
             checking=False,
@@ -168,7 +179,11 @@ class OverloadedFunctionDef(CompiledCallableDef, CallableDef):
         return new_node, ty
 
     def resolve_overload(
-        self, args: list[ast.expr], node: AstNode, ctx: "Context"
+        self,
+        args: list[ast.expr],
+        named_args: list[ast.keyword],
+        node: AstNode,
+        ctx: "Context",
     ) -> CallableDef | None:
         """Resolves an overload usage to a specific function definition based on the
         provided arguments. Returns None if no matching overload can be synthesized."""
@@ -180,7 +195,8 @@ class OverloadedFunctionDef(CompiledCallableDef, CallableDef):
                 # thus we deepcopy them before passing in the function
                 node_copy = copy.deepcopy(node)
                 args_copy = copy.deepcopy(args)
-                defn.synthesize_call(args_copy, node_copy, ctx)
+                named_args_copy = copy.deepcopy(named_args)
+                defn.synthesize_call(args_copy, named_args_copy, node_copy, ctx)
             except GuppyError:
                 continue
             else:
@@ -190,6 +206,7 @@ class OverloadedFunctionDef(CompiledCallableDef, CallableDef):
     def _try_overloads(
         self,
         args: list[ast.expr],
+        named_args: list[ast.keyword],
         node: AstNode,
         ctx: Context,
         checking: bool,
@@ -211,10 +228,13 @@ class OverloadedFunctionDef(CompiledCallableDef, CallableDef):
                 # thus we deepcopy them before passing in the function
                 node_copy = copy.deepcopy(node)
                 args_copy = copy.deepcopy(args)
+                named_args_copy = copy.deepcopy(named_args)
                 if checking:
                     assert ty is not None
-                    return defn.check_call(args_copy, ty, node_copy, ctx)
-                return defn.synthesize_call(args_copy, node_copy, ctx)
+                    return defn.check_call(
+                        args_copy, named_args_copy, ty, node_copy, ctx
+                    )
+                return defn.synthesize_call(args_copy, named_args_copy, node_copy, ctx)
             except BypassOverloadError as e:
                 bypass_error = e
                 continue

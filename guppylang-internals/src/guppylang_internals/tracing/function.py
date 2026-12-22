@@ -308,7 +308,7 @@ def trace_call(func: CallableDef, *args: Any) -> Any:
             current_caller=state.current_caller,
             quantum_scope=state.quantum_function,
         )
-        call_node, ret_ty = func.synthesize_call(arg_exprs, ast_node, ctx)
+        call_node, ret_ty = func.synthesize_call(arg_exprs, [], ast_node, ctx)
 
         # Here we check if unitary constraints are respected in the function body
         unitary_flag = state.function_definition.unitary_flags
@@ -320,7 +320,7 @@ def trace_call(func: CallableDef, *args: Any) -> Any:
     # overload that was used.
     resolved_func = func
     if len(resolved_func.ty.inputs) == 0 and isinstance(func, OverloadedFunctionDef):
-        result = func.resolve_overload(arg_exprs, state.node, ctx)
+        result = func.resolve_overload(arg_exprs, [], state.node, ctx)
         # Since we already type checked the call, this should always succeed.
         assert result is not None
         resolved_func = result
