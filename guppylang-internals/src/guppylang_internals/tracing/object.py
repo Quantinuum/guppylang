@@ -27,7 +27,6 @@ from guppylang_internals.ipython_inspect import normalize_ipython_dummy_files
 from guppylang_internals.tracing.recorder import TraceOutput
 from guppylang_internals.tracing.state import get_tracing_state, tracing_active
 from guppylang_internals.tracing.util import capture_guppy_errors, hide_trace
-from guppylang_internals.tys.builtin import is_frozenarray_type
 from guppylang_internals.tys.ty import EnumType, FunctionType, StructType, Type
 
 # Mapping from unary dunder method to display name of the operation
@@ -286,6 +285,9 @@ class DunderMixin:
     def __xor__(self, other: Any) -> Any:
         return self._get_method("__xor__")(other)
 
+    def __getitem__(self, other: Any) -> Any:
+        return self._get_method("__getitem__")(other)
+
 
 class ObjectUse(NamedTuple):
     """Records a use of a non-copyable `GuppyObject`."""
@@ -349,16 +351,6 @@ class GuppyObject(DunderMixin):
     def __deepcopy__(self, memo: dict[int, Any]) -> "GuppyObject":
         # Dummy deepcopy implementation, we do not want to actually deepcopy
         return self
-
-    @hide_trace
-    def __getitem__(self, item: Any) -> Any:
-        # Frozenarrays unpacking isn't supported in Hugr, so we emit an apology
-        # in the meantime
-        if is_frozenarray_type(self._ty):
-            raise GuppyComptimeError(
-                "Subscripting a frozenarray in a comptime context is not supported yet"
-            )
-        raise RuntimeError("Subscripting an unknown object shouldn't have happened")
 
     @hide_trace
     def __getattr__(self, key: str) -> Any:

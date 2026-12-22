@@ -337,3 +337,11 @@ def test_generic_body(validate):
         foo(array(1, 2))
 
     validate(main.compile())
+
+
+def test_frozenarray_subscript(validate):
+    @guppy.comptime
+    def foo(xs: frozenarray[int, 3]) -> int:
+        return xs[0]
+
+    validate(foo.compile_function())
