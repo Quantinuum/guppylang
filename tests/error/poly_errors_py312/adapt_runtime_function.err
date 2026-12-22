@@ -1,0 +1,12 @@
+Error: Type mismatch (at $FILE:12:18)
+   | 
+10 | def main(f: Function[[int], int]) -> int:
+11 |     # `foo` borrows the argument of `f`, but `f` is only known at runtime
+12 |     return foo(1, f)
+   |                   ^ Expected argument of type `int -> int`, got `int -> int`
+
+Note: The types appear to be the same, but differ in how a function argument is
+borrowed. This is caused by a generic type parameter with underspecified bounds
+and cannot be adapted in this case.
+
+Guppy compilation failed due to 1 previous error

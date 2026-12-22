@@ -1,15 +1,11 @@
-from typing import Generic, TYPE_CHECKING
+from typing import Generic
 
 from guppylang import comptime, qubit, array
 from guppylang.decorator import guppy
-from guppylang.std.builtins import control, dagger, nat
+from guppylang.std.builtins import control, dagger, nat, Function
 from guppylang.std.quantum import discard_array, h
 
 from tests.integration.modules import struct_scope_defs
-
-
-if TYPE_CHECKING:
-    from guppylang.std.builtins import Function
 
 
 def test_basic_defs(validate):
@@ -360,3 +356,24 @@ def test_comptime_attribute_access(validate):
         discard_array(s.qs)
 
     validate(main.compile_function())
+
+
+def test_generic_function_type_field(validate) -> None:
+    @guppy.struct
+    class Test[T]:
+        f: Function[[T], None]
+
+        @guppy
+        def call(self, t: T) -> None:
+            self.f(t)
+
+    @guppy
+    def demo(a: int) -> None:
+        pass
+
+    @guppy
+    def main() -> None:
+        s = Test(demo)
+        s.call(2)
+
+    validate(main.compile())
