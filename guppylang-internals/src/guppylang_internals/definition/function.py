@@ -364,9 +364,9 @@ class CheckedFunctionDef(ParsedFunctionDef, CompilableDef):
         # signature being used in the monomorphised link name).
         # TODO: Until the naming schema is improved, resolve the collisions post hoc.
         if self.preserve_link_name and not self.mono_args:
-            ctx.register_link_name(link_name)
+            ctx.register_link_name(link_name, self.defined_at)
         else:
-            link_name = ctx.register_and_mangle_link_name(link_name)
+            link_name = ctx.register_and_mangle_link_name(link_name, self.defined_at)
         func_def = module.module_root_builder().define_function(
             link_name,
             hugr_ty.body.input,

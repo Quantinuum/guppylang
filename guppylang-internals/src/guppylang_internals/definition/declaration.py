@@ -287,7 +287,8 @@ class CheckedFunctionDecl(ParsedFunctionDecl, CompilableDef):
             "Functions can only be declared in modules"
         )
 
-        ctx.register_link_name(self.link_name)  # Preserve external symbol names
+        # Preserve external symbol names
+        ctx.register_link_name(self.link_name, self.defined_at)
         node = module.declare_function(self.link_name, self.ty.to_hugr_poly(ctx))
         add_metadata(
             module.hugr[node].metadata,
