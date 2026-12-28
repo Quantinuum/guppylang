@@ -49,14 +49,14 @@ def render_stack_trace(stack_trace: StackTrace | None, message: str) -> str | No
 
     for entry in stack_trace.entries:
         for symbol in entry.symbols:
-            if symbol.filename not in source.sources:
+            if not source.registered(symbol.filename):
                 source.add_file(symbol.filename)
-            if not source.sources[symbol.filename]:
-                # Source file isn't available, skip this frame.
-                continue
 
             loc = Loc(symbol.filename, symbol.line, symbol.column)
             span = Span(loc, loc.shift_right(1))
+            if not source.span_lines(span):
+                # Source file isn't available, skip this frame.
+                continue
             append_frame_snippet(
                 span, message if is_first_frame else None, symbol.function_name
             )
