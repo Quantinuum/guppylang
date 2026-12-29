@@ -26,6 +26,11 @@ from guppylang.std.quantum import (
 )
 
 
+@guppy.struct
+class AffineStruct:
+    x: int
+
+
 def test_len_execute(validate, run_int_fn):
     @guppy
     def main(xs: array[float, 42]) -> int:
@@ -294,6 +299,16 @@ def test_mutate_struct_array(validate):
         return ss[0].x + ss[1].xs[0]
 
     validate(main.compile_function())
+
+
+def test_mutate_affine_classical_struct_array(run_int_fn):
+    @guppy
+    def main() -> int:
+        xs = array(AffineStruct(1))
+        xs[0].x = 5
+        return xs[0].x
+
+    run_int_fn(main, expected=5)
 
 
 def test_generic_function(validate):
@@ -747,6 +762,31 @@ def test_take_put(validate):
     validate(main.compile())
 
 
+def test_take_put_affine_classical_struct(run_int_fn):
+    @guppy
+    def main() -> int:
+        xs = array(AffineStruct(42))
+        value = xs.take(0)
+        xs.put(value, 0)
+        return xs[0].x
+
+    run_int_fn(main, expected=42)
+
+
+def test_put_full_affine_classical_struct_panics(validate):
+    @guppy
+    def main() -> None:
+        xs: array[AffineStruct, 1] = array(AffineStruct(42))
+        xs.put(AffineStruct(43), 0)
+
+    validate(main.compile())
+
+    with pytest.raises(
+        EmulatorError, match="Array already contains an element at this index"
+    ):
+        main.emulator(n_qubits=1).run()
+
+
 def test_empty_array_put(validate):
     @guppy
     def main() -> None:
@@ -891,6 +931,31 @@ def test_discard_not_all_taken(validate):
         match="Array contains non-borrowed elements and cannot be discarded",
     ):
         main.emulator(2).coinflip_sim().run()
+
+
+def test_discard_all_taken_affine_classical_struct(validate):
+    @guppy
+    def not_all_taken() -> None:
+        array(AffineStruct(1)).discard_all_taken()
+
+    @guppy
+    def all_taken() -> None:
+        arr = array(AffineStruct(1))
+        arr.take(0)
+        arr.discard_all_taken()
+        output("after_discard", 42)
+
+    validate(not_all_taken.compile())
+    validate(all_taken.compile())
+
+    with pytest.raises(
+        EmulatorError,
+        match="Array contains non-borrowed elements and cannot be discarded",
+    ):
+        not_all_taken.emulator(n_qubits=1).run()
+
+    result = all_taken.emulator(n_qubits=1).run().results[0]
+    assert result.entries == [("after_discard", 42)]
 
 
 def test_try_discard_all_taken(validate):

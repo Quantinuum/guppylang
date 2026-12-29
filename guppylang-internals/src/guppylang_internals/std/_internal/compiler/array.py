@@ -338,6 +338,15 @@ class ArrayCompiler(CustomCallCompiler):
     """Base class for custom array op compilers."""
 
     @property
+    def elem_copyable(self) -> bool:
+        """Whether the array element type is copyable at the Guppy level."""
+        match self.type_args:
+            case [TypeArg(ty=elem_ty), _]:
+                return elem_ty.copyable
+            case _:
+                raise InternalGuppyError("Invalid array type args")
+
+    @property
     def elem_ty(self) -> ht.Type:
         """The element type for the array op that is being compiled."""
         match self.type_args:
@@ -367,27 +376,15 @@ class ArrayCompiler(CustomCallCompiler):
 class NewArrayCompiler(ArrayCompiler):
     """Compiler for the `array.__new__` function."""
 
-    def build_classical_array(self, elems: list[Wire]) -> Wire:
-        """Lowers a call to `array.__new__` for classical arrays."""
-        # See https://github.com/quantinuum/guppylang/issues/629
-        return self.build_linear_array(elems)
-
-    def build_linear_array(self, elems: list[Wire]) -> Wire:
-        """Lowers a call to `array.__new__` for linear arrays."""
-        return self.builder.add_op(array_new(self.elem_ty, len(elems)), *elems)
-
     def compile(self, args: list[Wire]) -> list[Wire]:
-        if self.elem_ty.type_bound() == ht.TypeBound.Linear:
-            return [self.build_linear_array(args)]
-        else:
-            return [self.build_classical_array(args)]
+        return [self.builder.add_op(array_new(self.elem_ty, len(args)), *args)]
 
 
 class ArrayGetitemCompiler(ArrayCompiler):
     """Compiler for the `array.__getitem__` function."""
 
     def _build_classical_getitem(self, array: Wire, idx: Wire) -> CallReturnWires:
-        """Constructs `__getitem__` for classical arrays."""
+        """Constructs `array.__getitem__` for arrays of copyable elements."""
         idx = self.builder.add_op(convert_itousize(), idx)
 
         opt_elem, arr = self.builder.add_op(
@@ -401,8 +398,10 @@ class ArrayGetitemCompiler(ArrayCompiler):
             inout_returns=[arr],
         )
 
-    def _build_linear_getitem(self, array: Wire, idx: Wire) -> CallReturnWires:
-        """Constructs `array.__getitem__` for linear arrays."""
+    def _build_noncopyable_getitem(self, array: Wire, idx: Wire) -> CallReturnWires:
+        """Constructs `array.__getitem__` for arrays of non-copyable (linear or
+        affine) elements.
+        """
         idx = self.builder.add_op(convert_itousize(), idx)
         arr, elem = self.builder.add_op(
             barray_borrow(self.elem_ty, self.length),
@@ -416,12 +415,10 @@ class ArrayGetitemCompiler(ArrayCompiler):
 
     def compile_with_inouts(self, args: list[Wire]) -> CallReturnWires:
         [array, idx] = args
-        [elem_ty_arg, _] = self.type_args
-        assert isinstance(elem_ty_arg, TypeArg)
-        if not elem_ty_arg.ty.copyable:
-            return self._build_linear_getitem(array, idx)
-        else:
+        if self.elem_copyable:
             return self._build_classical_getitem(array, idx)
+        else:
+            return self._build_noncopyable_getitem(array, idx)
 
     def compile(self, args: list[Wire]) -> list[Wire]:
         raise InternalGuppyError("Call compile_with_inouts instead")
@@ -441,7 +438,7 @@ class ArraySetitemCompiler(ArrayCompiler):
     def _build_classical_setitem(
         self, array: Wire, idx: Wire, elem: Wire
     ) -> CallReturnWires:
-        """Constructs `__setitem__` for classical arrays."""
+        """Constructs `array.__setitem__` for arrays of copyable elements."""
         idx = self.builder.add_op(convert_itousize(), idx)
         result = self.builder.add_op(
             array_set(self.elem_ty, self.length),
@@ -456,10 +453,12 @@ class ArraySetitemCompiler(ArrayCompiler):
             inout_returns=[arr],
         )
 
-    def _build_linear_setitem(
+    def _build_noncopyable_setitem(
         self, array: Wire, idx: Wire, elem: Wire
     ) -> CallReturnWires:
-        """Constructs `array.__setitem__` for linear arrays."""
+        """Constructs `array.__setitem__` for arrays of non-copyable (linear or
+        affine) elements.
+        """
         idx = self.builder.add_op(convert_itousize(), idx)
         arr = self.builder.add_op(
             barray_return(self.elem_ty, self.length),
@@ -477,10 +476,10 @@ class ArraySetitemCompiler(ArrayCompiler):
         [array, idx, elem] = args
         if self.elem_first:
             elem, idx = idx, elem
-        if self.elem_ty.type_bound() == ht.TypeBound.Linear:
-            return self._build_linear_setitem(array, idx, elem)
-        else:
+        if self.elem_copyable:
             return self._build_classical_setitem(array, idx, elem)
+        else:
+            return self._build_noncopyable_setitem(array, idx, elem)
 
     def compile(self, args: list[Wire]) -> list[Wire]:
         raise InternalGuppyError("Call compile_with_inouts instead")
@@ -517,7 +516,7 @@ class ArrayDiscardAllUsedCompiler(ArrayCompiler):
     """Compiler for the `_array_discard_all_used` method."""
 
     def compile(self, args: list[Wire]) -> list[Wire]:
-        if self.elem_ty.type_bound() == ht.TypeBound.Linear:
+        if not self.elem_copyable:
             [arr] = args
             self.builder.add_op(
                 barray_discard_all_borrowed(self.elem_ty, self.length),
