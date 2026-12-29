@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cached_property
 from typing import TYPE_CHECKING, ClassVar
 
 from guppylang_internals.diagnostic import Error, Help, Note
@@ -13,14 +14,61 @@ if TYPE_CHECKING:
     from guppylang_internals.tys.ty import FunctionType, Type, UnitaryFlags
 
 
+def _render_type_pair(first: Type, second: Type) -> tuple[str, str]:
+    """Qualify colliding user-defined type names when modules disambiguate them."""
+    from guppylang_internals.engine import DEF_STORE
+    from guppylang_internals.tys.printing import TypePrinter
+
+    first_printer = TypePrinter()
+    second_printer = TypePrinter()
+    plain = first_printer.visit(first), second_printer.visit(second)
+
+    def_ids = {name: set(ids) for name, ids in first_printer.def_ids.items()}
+    for name, ids in second_printer.def_ids.items():
+        def_ids.setdefault(name, set()).update(ids)
+    qualify = frozenset(name for name, ids in def_ids.items() if len(ids) > 1)
+    if not qualify:
+        return plain
+
+    # Qualification must distinguish every definition sharing a colliding name.
+    # Otherwise, keep the established plain rendering for the entire pair.
+    for name in qualify:
+        rendered_names = set()
+        for def_id in def_ids[name]:
+            frame = DEF_STORE.frames.get(def_id)
+            module_name = frame.f_globals.get("__name__") if frame else None
+            rendered_names.add(f"{module_name}.{name}" if module_name else name)
+        if len(rendered_names) != len(def_ids[name]):
+            return plain
+
+    return (
+        TypePrinter(qualify=qualify).visit(first),
+        TypePrinter(qualify=qualify).visit(second),
+    )
+
+
 @dataclass(frozen=True)
 class TypeMismatchError(Error):
     title: ClassVar[str] = "Type mismatch"
-    span_label: ClassVar[str] = "Expected {kind} of type `{expected}`, got `{actual}`"
+    span_label: ClassVar[str] = (
+        "Expected {kind} of type `{rendered_expected}`, got `{rendered_actual}`"
+    )
 
     expected: Type
     actual: Type
     kind: str = "expression"
+
+    @cached_property
+    def _rendered_type_pair(self) -> tuple[str, str]:
+        return _render_type_pair(self.expected, self.actual)
+
+    @property
+    def rendered_expected(self) -> str:
+        return self._rendered_type_pair[0]
+
+    @property
+    def rendered_actual(self) -> str:
+        return self._rendered_type_pair[1]
 
     @dataclass(frozen=True)
     class CantInferParam(Note):
@@ -83,22 +131,46 @@ class ConstMismatchError(Error):
 class AssignFieldTypeMismatchError(Error):
     title: ClassVar[str] = "Type mismatch"
     span_label: ClassVar[str] = (
-        "Cannot assign expression of type `{actual}` to field `{field.name}` of type "
-        "`{field.ty}`"
+        "Cannot assign expression of type `{rendered_actual}` to field `{field.name}` "
+        "of type `{rendered_field_type}`"
     )
     actual: Type
     field: CheckedField
+
+    @cached_property
+    def _rendered_type_pair(self) -> tuple[str, str]:
+        return _render_type_pair(self.actual, self.field.ty)
+
+    @property
+    def rendered_actual(self) -> str:
+        return self._rendered_type_pair[0]
+
+    @property
+    def rendered_field_type(self) -> str:
+        return self._rendered_type_pair[1]
 
 
 @dataclass(frozen=True)
 class AssignSubscriptTypeMismatchError(Error):
     title: ClassVar[str] = "Type mismatch"
     span_label: ClassVar[str] = (
-        "Cannot assign expression of type `{actual}` to array element of type "
-        "`{expected}`"
+        "Cannot assign expression of type `{rendered_actual}` to array element of type "
+        "`{rendered_expected}`"
     )
     actual: Type
     expected: Type
+
+    @cached_property
+    def _rendered_type_pair(self) -> tuple[str, str]:
+        return _render_type_pair(self.actual, self.expected)
+
+    @property
+    def rendered_actual(self) -> str:
+        return self._rendered_type_pair[0]
+
+    @property
+    def rendered_expected(self) -> str:
+        return self._rendered_type_pair[1]
 
 
 @dataclass(frozen=True)
