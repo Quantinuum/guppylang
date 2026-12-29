@@ -1,4 +1,18 @@
-Fatal: Link name
+Fatal: Duplicate function link name (at $FILE:8:0)
+   | 
+ 6 | 
+ 7 | @guppy
+ 8 | def identity(value: T) -> T:
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Note:
+   | 
+13 | @guppy
+14 | @link_name(f"{__name__}.identity$int")
+   |  ------------------------------------- Link name `tests.error.library_errors.duplicate_link_name_sp
+   |                                        ecialization.identity$int` first used here
+
+Link name
 `tests.error.library_errors.duplicate_link_name_specialization.identity$int` is
 used multiple times.
 

@@ -1,4 +1,17 @@
-Fatal: Link name `shared` is used multiple times.
+Fatal: Duplicate function link name (at $FILE:12:1)
+   | 
+10 | 
+11 | @guppy.comptime
+12 | @link_name("shared")
+   |  ^^^^^^^^^^^^^^^^^^^
+
+Note:
+   | 
+ 5 | @guppy.comptime
+ 6 | @link_name("shared")
+   |  ------------------- Link name `shared` first used here
+
+Link name `shared` is used multiple times.
 
 Help: Choose a different name in `@link_name` so that each function has a unique
 link name.
