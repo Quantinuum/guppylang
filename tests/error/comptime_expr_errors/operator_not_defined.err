@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "$FILE", line 10, in <module>
+    foo.compile_function()
+  File "$FILE", line 8, in foo
+    return x[0]
+guppylang_internals.error.GuppyComptimeError: Expression of type `nat` has no attribute `__getitem__`
