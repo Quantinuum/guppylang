@@ -17,8 +17,7 @@ _N = guppy.nat_var("_N")
 
 
 @guppy.struct(frozen=True)
-@no_type_check
-class MaybeLeaked:  # type: ignore[misc]  # Error for Python < 3.13
+class MaybeLeaked:
     """A class representing a measurement that may have leaked.
 
     This is used to represent the result of ``measure_leaked``, which can either
