@@ -9,6 +9,14 @@ from hugr import Wire
 from guppylang.decorator import guppy
 from guppylang_internals.decorator import custom_function, custom_type
 from guppylang_internals.definition.custom import CustomCallCompiler
+from guppylang_internals.tys.param import TypeParam
+from guppylang_internals.tys.ty import (
+    FuncInput,
+    FunctionType,
+    InputFlags,
+    NoneType,
+    can_adapt_function,
+)
 from guppylang.std.builtins import array
 from guppylang.std.quantum import discard, h, qubit
 from guppylang.std.builtins import Function
@@ -415,9 +423,21 @@ def test_relevant(validate):
     def foo(x: T) -> T: ...
 
     @guppy
-    def main(r: R) -> R:
+    def apply[S](x: S, f: Function[[S], S]) -> S:
+        return f(x)
+
+    @guppy
+    def identity(x: R) -> R:
+        return x
+
+    @guppy
+    def main(r: R) -> tuple[R, R]:
         r_copy = r
-        return foo(r_copy)
+        value = foo(r_copy)
+        # Adapt the copyable, non-droppable callback while retaining the borrowed
+        # value: both the regular result and the borrowed value must be consumed.
+        result = apply(value, identity)
+        return result, value
 
     validate(main.compile_function())
 
@@ -483,3 +503,17 @@ def test_higher_order_value(validate):
         return f(42)
 
     validate(main.compile_function())
+
+
+# Test adaptors for type parameters.
+@pytest.mark.parametrize("copyable", [False, True])
+@pytest.mark.parametrize("droppable", [False, True])
+def test_borrow_adaptation_capabilities(copyable: bool, droppable: bool) -> None:
+    ty = TypeParam(0, "T", copyable, droppable).to_bound().ty
+    borrowed = FunctionType([FuncInput(ty, InputFlags.Inout)], NoneType())
+    consumed = FunctionType([FuncInput(ty, InputFlags.NoFlags)], NoneType())
+
+    # A consuming callback must copy its borrowed input for write-back. A borrowed
+    # callback used by value must discard the additional value it returns.
+    assert can_adapt_function(consumed, borrowed) == copyable
+    assert can_adapt_function(borrowed, consumed) == droppable

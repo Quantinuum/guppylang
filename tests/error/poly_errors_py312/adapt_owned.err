@@ -1,0 +1,9 @@
+Error: Type mismatch (at $FILE:16:8)
+   | 
+14 | def main() -> None:
+15 |     # `foo` expects a function that borrows the array, but `bar` takes ownership
+16 |     foo(bar)
+   |         ^^^ Expected argument of type `array[int, 2] -> None`, got
+   |             `array[int, 2] @owned -> None`
+
+Guppy compilation failed due to 1 previous error

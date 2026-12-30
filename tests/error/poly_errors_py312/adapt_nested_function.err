@@ -1,0 +1,13 @@
+Error: Type mismatch (at $FILE:16:18)
+   | 
+14 | def main() -> int:
+15 |     # The function `g` passed to `bar` would need to be adapted at runtime
+16 |     return foo(1, bar)
+   |                   ^^^ Expected argument of type `(int, (int -> int)) -> int`, got
+   |                       `(int, (int -> int)) -> int`
+
+Note: The types appear to be the same, but differ in how a function argument is
+borrowed. This is caused by a generic type parameter with underspecified bounds
+and cannot be adapted in this case.
+
+Guppy compilation failed due to 1 previous error

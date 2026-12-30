@@ -1,7 +1,7 @@
 import pytest
 
 from guppylang import guppy
-from guppylang.std.builtins import array, nat, output
+from guppylang.std.builtins import array, nat, output, Function
 
 
 def test_assign_integer_to_float_field(run_float_fn_approx):
@@ -136,8 +136,6 @@ def test_unpack_assignment_evaluates_rhs_once(target_platform):
 
 
 def test_assign_function_item_to_function_field(run_int_fn):
-    from guppylang.std.builtins import Function
-
     @guppy.struct
     class S:
         fn: Function[[int], int]
@@ -157,6 +155,33 @@ def test_assign_function_item_to_function_field(run_int_fn):
         return s.fn(42)
 
     run_int_fn(main, 43)
+
+
+def test_assign_specialized_function_to_function_field(run_int_fn):
+    @guppy.struct
+    class S:
+        fn: Function[[int], int]
+
+    @guppy
+    # Here `x` will be passed by value instead of being borrowed as it is copyable.`
+    def first(x: int) -> int:
+        return x
+
+    @guppy
+    # Since no bounds are specified for T, it will be borrowed by default.
+    def constant[T](x: T) -> int:
+        return 42
+
+    @guppy
+    def main() -> int:
+        s = S(first)
+        s.fn = constant[int]
+        a = s.fn(1)
+        s.fn = first
+        s.fn, b = constant[int], 1
+        return a + s.fn(1) + b
+
+    run_int_fn(main, 85)
 
 
 def test_assign_nat_to_float_field(run_float_fn_approx):

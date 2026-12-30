@@ -122,6 +122,7 @@ from guppylang_internals.nodes import (
     DesugaredListComp,
     DummyGenericParamValue,
     FieldAccessAndDrop,
+    FunctionCoercion,
     GlobalCall,
     GlobalName,
     IterNext,
@@ -187,7 +188,10 @@ from guppylang_internals.tys.ty import (
     Type,
     TypeBase,
     UnitaryFlags,
+    can_adapt_function,
     function_tensor_signature,
+    needs_adaptation,
+    ownership_differs,
     parse_function_tensor,
     unify,
     unify_const,
@@ -195,7 +199,7 @@ from guppylang_internals.tys.ty import (
 from guppylang_internals.tys.var import ExistentialVar
 
 if TYPE_CHECKING:
-    from guppylang_internals.diagnostic import SubDiagnostic
+    from guppylang_internals.diagnostic import Error, SubDiagnostic
 
 
 # Mapping from unary AST op to dunder method and display name
@@ -313,6 +317,8 @@ def record_function_load(node: ast.expr, ty: Type, ctx: Context) -> None:
             # after type inference.
             assert isinstance(ENGINE.get_parsed(def_id), CallableDef)
             ENGINE.register_load(ctx.current_caller, (def_id, inst))
+        case FunctionCoercion(func=func):
+            record_function_load(func, get_type(func), ctx)
         case PartialApply(func=func):
             # Loading `obj.method`, produce a PartialApply(func=method)
             record_function_load(func, get_type(func), ctx)
@@ -1489,7 +1495,7 @@ def check_type_against(
         node = function_def_value_to_function_value(node, act)
         act = act.sig
 
-    # The actual type may be parametrised. In that case, we have to find an
+    # The actual type may be parametrized. In that case, we have to find an
     # instantiation to avoid higher-rank types.
     subst: Subst | None
     if isinstance(act, FunctionType | FunctionDefType) and act.parametrized:
@@ -1517,7 +1523,13 @@ def check_type_against(
         # Finally, check that the instantiation respects the linearity requirements
         check_inst(act_sig, inst, node)
 
-        return node, subst, inst
+        # Due to way signatures with borrowed values are handled in Guppy vs. how
+        # they are handled in HUGR (explicit threading), we might need to adapt
+        # the function value in terms of the calling convention.
+        act_inst, exp_inst = act_sig.instantiate(inst), exp.substitute(subst)
+        if not needs_adaptation(act_inst, exp_inst):
+            return node, subst, inst
+        return adapt_function_value(node, act_inst, exp_inst, inst, kind), subst, ()
 
     # Otherwise, we know that `act` has no unsolved type vars, so unification is trivial
     assert not act.unsolved_vars
@@ -1528,7 +1540,98 @@ def check_type_against(
             return coerced, {}, ()
         raise GuppyTypeError(TypeMismatchError(node, exp, act, kind))
 
-    return node, subst, ()
+    exp_inst = exp.substitute(subst)
+    # If inferred types aren't copyable/droppable as required, that also shows up as a
+    # difference in borrowing. Don't adapt in that case: The caller reports the
+    # clearer bound error instead of a confusing type mismatch.
+    if not needs_adaptation(act, exp_inst) or _violates_bounds(subst):
+        return node, subst, ()
+    return adapt_function_value(node, act, exp_inst, (), kind), subst, ()
+
+
+def _violates_bounds(subst: Subst) -> bool:
+    """Whether a type variable is solved with a type that isn't copyable/droppable
+    as required by the variable."""
+    return any(
+        isinstance(var, ExistentialTypeVar)
+        and isinstance(ty, TypeBase)
+        and ((var.copyable and not ty.copyable) or (var.droppable and not ty.droppable))
+        for var, ty in subst.items()
+    )
+
+
+def adapt_function_value(
+    node: ast.expr, source: Type, target: Type, inst: Inst, kind: str = "expression"
+) -> ast.expr:
+    """Adapts the function `node` of type `source` to the type `target`.
+
+    The two types differ in which function arguments are borrowed, for example
+    `int -> None` versus `Function[[T], None]` with `T := int`, which borrows its
+    argument. The function is wrapped in a `FunctionCoercion` node so the compiler
+    emits an adapter that bridges the two calling conventions. If `inst` is given, it
+    is applied to the function first.
+
+    Only functions that are referred to by name can be adapted, since the adapter has
+    to call them directly. Raises a type error otherwise, or if no safe adapter exists.
+    """
+    # Tracing stores static function references in places. Recover the definition
+    # so the adapter can call it directly.
+    if (
+        isinstance(source, FunctionType)
+        and isinstance(node, PlaceNode)
+        and isinstance(node.place, ComptimeVariable)
+    ):
+        from guppylang_internals.tracing.object import TracingDefMixin
+
+        value = node.place.static_value
+        if isinstance(value, TracingDefMixin):
+            node = with_loc(node, make_global_name(value.wrapped.name, value.id))
+    if inst and isinstance(node, GlobalName):
+        # Keep the actual signature on the value loaded inside the adapter.
+        node = make_type_apply(node, inst)
+    node = with_type(source, node)
+    # TODO: Once closures are no longer experimental, we could also adapt functions
+    #  that are only known at runtime (function arguments, call results, functions
+    #  stored in tuples or structs, ...) by capturing them in the adapter via a
+    #  partial application. The same goes for functions that are passed to or returned
+    #  from the adapted function (see `can_adapt_function`).
+    if not (
+        is_named_function(node)
+        and isinstance(source, FunctionType)
+        and isinstance(target, FunctionType)
+        and can_adapt_function(source, target)
+    ):
+        err = TypeMismatchError(node, target, source, kind)
+        add_underspecified_bounds_note(err, source, target)
+        raise GuppyTypeError(err)
+    return with_type(target, with_loc(node, FunctionCoercion(node, source, target)))
+
+
+def is_named_function(node: ast.expr) -> bool:
+    """Whether an expression refers to a function definition by name."""
+    match node:
+        case GlobalName(def_id=def_id) | TypeApply(value=GlobalName(def_id=def_id)):
+            return isinstance(ENGINE.get_parsed(def_id), CallableDef)
+    return False
+
+
+def borrowing_differs(act: Type, exp: Type) -> bool:
+    """Whether two types match except for which function arguments are borrowed."""
+    if isinstance(act, FunctionDefType):
+        act = act.sig
+    return unify(exp, act, {}) is not None and needs_adaptation(act, exp)
+
+
+def add_underspecified_bounds_note(err: "Error", act: Type, exp: Type) -> None:
+    """Explains a mismatch between two types that only differ in which function
+    arguments are borrowed, unless the types already show the difference."""
+    if isinstance(act, FunctionDefType):
+        act = act.sig
+    # If one of the arguments is annotated as `@owned`, the difference is visible in
+    # the types. Otherwise, the argument is borrowed without that being visible, which
+    # only happens if its type is a generic parameter that isn't `Copy`
+    if not ownership_differs(act, exp):
+        err.add_sub_diagnostic(TypeMismatchError.UnderspecifiedBounds(None))
 
 
 def try_coerce_to(
@@ -1539,12 +1642,24 @@ def try_coerce_to(
     Returns the coerced expression or `None` if the type cannot be implicitly coerced.
     """
     # Function items coerce into opaque function types
+    if isinstance(act, FunctionDefType) and isinstance(exp, FunctionType):
+        if act.sig == exp:
+            return function_def_value_to_function_value(node, act)
+        if borrowing_differs(act, exp):
+            # Continue with the function value, which we might be able to adapt below
+            node, act = function_def_value_to_function_value(node, act), act.sig
+
+    # Functions that are referred to by name (including specializations like
+    # `f[int]`) also coerce into function types that borrow arguments differently,
+    # as long as we can adapt them
     if (
-        isinstance(act, FunctionDefType)
+        isinstance(act, FunctionType)
         and isinstance(exp, FunctionType)
-        and act.sig == exp
+        and is_named_function(node)
+        and borrowing_differs(act, exp)
+        and can_adapt_function(act, exp)
     ):
-        return function_def_value_to_function_value(node, act)
+        return adapt_function_value(node, act, exp, ())
 
     # We also support implicit coercions of numeric types
     if not isinstance(act, NumericType) or not isinstance(exp, NumericType):
@@ -1957,6 +2072,9 @@ def check_call(
         if subst is None:
             raise GuppyTypeError(TypeMismatchError(node, ty, synth, kind))
         else:
+            check_call_result_needs_no_adaptation(
+                synth, ty.substitute(subst), subst, node, kind
+            )
             return inputs, subst, inst
     except GuppyTypeInferenceError:
         pass
@@ -2001,16 +2119,33 @@ def check_call(
     # Success implies that the substitution is closed
     assert all(not t.unsolved_vars for t in subst.values())
     inst = check_all_solved(subst, free_vars, func_ty, node)
+    act_ty, exp_ty = unquantified.output.substitute(subst), ty.substitute(subst)
     subst = {v: t for v, t in subst.items() if v in ty.unsolved_vars}
 
     # Finally, check that the instantiation respects the linearity requirements
     check_inst(func_ty, inst, node)
+    check_call_result_needs_no_adaptation(act_ty, exp_ty, subst, node, kind)
 
     # Register this call in the callgraph.
     if callee is not None:
         ENGINE.register_call(ctx, callee, inst, node)
 
     return inputs, subst, inst
+
+
+def check_call_result_needs_no_adaptation(
+    act: Type, exp: Type, subst: Subst, node: AstNode, kind: str
+) -> None:
+    """Checks that the result of a call borrows function arguments as expected.
+
+    Call results are only known at runtime, so they can't be adapted (see
+    `adapt_function_value`).
+    """
+    # See `check_type_against` for why we leave bound violations to the caller
+    if needs_adaptation(act, exp) and not _violates_bounds(subst):
+        err = TypeMismatchError(node, exp, act, kind)
+        add_underspecified_bounds_note(err, act, exp)
+        raise GuppyTypeError(err)
 
 
 def check_all_solved(
