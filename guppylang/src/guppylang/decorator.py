@@ -224,10 +224,16 @@ class _Guppy:
             _with_optional_kwargs(decorator, args, kwargs),
         )
 
+    @overload
+    def struct(
+        self, /, **kwargs: Unpack[GuppyStructKwargs]
+    ) -> Decorator[builtins.type[object], GuppyDefinition]: ...
+    @overload
+    def struct(self, cls: builtins.type[object], /) -> GuppyDefinition: ...
     @dataclass_transform()
-    def struct[T](
+    def struct(
         self, *args: Any, **kwargs: Unpack[GuppyStructKwargs]
-    ) -> builtins.type[T]:
+    ) -> Decorator[builtins.type[object], GuppyDefinition] | GuppyDefinition:
         """Registers a class as a Guppy struct.
 
         .. code-block:: python
@@ -250,7 +256,7 @@ class _Guppy:
         """
 
         def decorator(
-            cls: builtins.type[T], kwargs: GuppyStructKwargs
+            cls: builtins.type[object], kwargs: GuppyStructKwargs
         ) -> GuppyDefinition:
             defn = RawStructDef(
                 DefId.fresh(),
@@ -270,16 +276,20 @@ class _Guppy:
             # the class later. If it's not there, we can set it from the calling frame:
             if "__firstlineno__" not in cls.__dict__:
                 cls.__firstlineno__ = frame.f_lineno  # type: ignore[attr-defined]
-            # We're pretending to return the class unchanged, but in fact we return
-            # a `GuppyDefinition` that handles the comptime logic
             return GuppyDefinition(defn)
 
-        return _with_optional_kwargs(decorator, args, kwargs)  # type: ignore[return-value]
+        return _with_optional_kwargs(decorator, args, kwargs)
 
+    @overload
+    def enum(
+        self, /, **kwargs: Unpack[GuppyEnumKwargs]
+    ) -> Decorator[builtins.type[object], GuppyEnumDefinition]: ...
+    @overload
+    def enum(self, cls: builtins.type[object], /) -> GuppyEnumDefinition: ...
     @dataclass_transform()
-    def enum[T](
+    def enum(
         self, *args: Any, **kwargs: Unpack[GuppyEnumKwargs]
-    ) -> builtins.type[T]:
+    ) -> Decorator[builtins.type[object], GuppyEnumDefinition] | GuppyEnumDefinition:
         """Registers a class as a Guppy enum.
 
         .. code-block:: python
@@ -297,7 +307,7 @@ class _Guppy:
         """
 
         def decorator(
-            cls: builtins.type[T], kwargs: GuppyEnumKwargs
+            cls: builtins.type[object], kwargs: GuppyEnumKwargs
         ) -> GuppyEnumDefinition:
             defn = RawEnumDef(
                 DefId.fresh(),
@@ -316,11 +326,9 @@ class _Guppy:
             # the class later. If it's not there, we can set it from the calling frame:
             if "__firstlineno__" not in cls.__dict__:
                 cls.__firstlineno__ = frame.f_lineno  # type: ignore[attr-defined]
-            # We're pretending to return the class unchanged, but in fact we return
-            # a `GuppyDefinition` that handles the comptime logic
             return GuppyEnumDefinition(defn)
 
-        return _with_optional_kwargs(decorator, args, kwargs)  # type: ignore[return-value]
+        return _with_optional_kwargs(decorator, args, kwargs)
 
     @dataclass_transform()
     def protocol[T](self, cls: builtins.type[T]) -> builtins.type[T]:
@@ -690,13 +698,13 @@ class _Guppy:
         # a `GuppyDefinition` that handles the comptime logic
         return GuppyDefinition(defn)  # type: ignore[return-value]
 
-    def _extern[T](
+    def _extern[T](  # type: ignore[type-var]  # Since we're returning a free type variable
         self,
         name: str,
         ty: str,
         symbol: str | None = None,
         constant: bool = True,
-    ) -> T:  # type: ignore[type-var]  # Since we're returning a free type variable
+    ) -> T:
         """Adds an extern symbol to a module."""
         type_ast = _parse_expr_string(
             ty, f"Not a valid Guppy type: `{ty}`", DEF_STORE.sources

@@ -118,7 +118,7 @@ class RNG:
 
 
 @guppy.struct(frozen=True)
-class DiscreteDistribution[DISCRETE_N: nat]:  # type: ignore[misc]
+class DiscreteDistribution[DISCRETE_N: nat]:
     """A generic probability distribution over a set of the form {0, 1, ..., N-1}.
 
     Objects of this class should be generated using
