@@ -1,6 +1,7 @@
 from copy import deepcopy
 
 from guppylang import guppy
+from guppylang.std.builtins import owned
 from guppylang_internals.analysis.modifier import (
     ConcreteCustomUse,
     analyze_modifier_calls,
@@ -13,6 +14,8 @@ from guppylang_internals.checker.modifier import (
 from guppylang_internals.definition.common import DefId
 from guppylang_internals.engine import ENGINE
 from guppylang_internals.span import Loc, Span
+from guppylang_internals.tys.arg import TypeArg
+from guppylang_internals.tys.builtin import bool_type
 
 
 def test_simple():
@@ -94,6 +97,32 @@ def test_nested_function():
     assert data is not None
     # Check the outer function calls exactly one function (the nested function).
     assert len(data) == 1
+
+
+def test_explicitly_specialized_call():
+    """Test that calls of explicitly specialized functions are recorded.
+
+    Regression test for https://github.com/Quantinuum/guppylang/issues/2364.
+    """
+
+    @guppy
+    def gen[T](value: T @ owned) -> T:
+        return value
+
+    @guppy
+    def synthesized(b: bool) -> bool:
+        res = gen[bool](b)
+        return res
+
+    @guppy
+    def checked(b: bool) -> bool:
+        res: bool = gen[bool](b)
+        return res
+
+    gen_bool = (gen.id, (TypeArg(bool_type()),))
+    for caller in (synthesized, checked):
+        caller.check()
+        assert gen_bool in ENGINE.call_info.call_graph[caller.id, ()]
 
 
 def test_analysis_returns_graph_without_mutating_checking_data():
